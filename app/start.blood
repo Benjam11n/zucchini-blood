@@ -1,0 +1,61 @@
+namespace zucchini
+
+/// Opens the user's data and brings the app up to date with the time it was closed.
+pub fn start(paths: Paths) -> App needs { sql.Db, Snapshots, SQLite, Mac, std.sys.Fs, std.sys.Clock }
+    fails { sql.Error, std.sys.IoError } {
+    let at = now()?
+    let app = open_data(at)?
+    app.paths = paths.clone()
+    app.night = Mac.dark() == 1
+    app.memory = load_memory(paths)
+    app.tell_streak_news()
+    app.remember()?
+    app.find_review()?
+    app.apply_settings()?
+    app
+}
+
+/// The app with nothing open, as the database has it.
+fn open_data(at: Moment) -> App needs { sql.Db, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+    settle_days(at.date)?
+    let settings = load_settings()?
+    let app = App.new(at, settings, board(at.date)?, load_timer(settings.plan)?)
+    app.reminders = reminder_log()?
+    app.cursor = app.board.rows().get_cloned(0)
+    app.focus.reload(at)?
+    app
+}
+
+/// Starts over with a database that was replaced, on the page that is open.
+fn App.reopen(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+    let next = open_data(app.at)?
+    next.paths = app.paths.clone()
+    next.page = app.page
+    next.night = app.night
+    next.active = app.active
+    next.signals = app.signals
+    next.art = app.art
+    next.focus.place = app.focus.place
+    next.prefs.shortcuts = app.prefs.shortcuts.clone()
+    app = move next
+    app.remember()?
+    app.find_review()?
+    app.apply_settings()?
+}
+
+/// Keeps the streak on screen as the one the user has seen.
+fn App.remember(mut app: App) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let streak = app.board.today.streak
+    let next = Memory { streak: .Some(streak.current), freezes: streak.freezes, ..app.memory.clone() }
+    if next == app.memory { return }
+    save_memory(next, app.paths)?
+    app.memory = move next
+}
+
+/// On Mondays, the week that just ended has a review to look at.
+fn App.find_review(mut app: App) needs { sql.Db } fails { sql.Error } {
+    app.fresh_review = .None
+    if app.at.date.weekday() != 1 { return }
+    let weeks = reviewed_weeks(app.at.date)?
+    if !weeks.is_empty() && weeks[0].week.start.key() != app.memory.reviewed { app.fresh_review = .Some(weeks[0].week) }
+}

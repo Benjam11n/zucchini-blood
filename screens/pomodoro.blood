@@ -5,8 +5,10 @@ fn pomodoro_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     settings_card(mut v, .TimerReset, "Pomodoro", note, .None, p) { mut v =>
         let p = p.in_card()
         let inner = w - CARD_PAD * 2.0
-        for fault in app.prefs.shortcut_faults {
-            paragraph(mut v, fault, fault, inner, BODY, if p.dark { AMBER_LIGHT } else { 0xBB4D00 })
+        for key in [app.prefs.shortcuts.toggle.clone(), app.prefs.shortcuts.reset.clone()] {
+            if key.problem() is .Some(text) {
+                paragraph(mut v, key.wanted, text, inner, BODY, if p.dark { AMBER_LIGHT } else { 0xBB4D00 })
+            }
         }
         pomodoro_fields(app, mut v, inner, p)
     }

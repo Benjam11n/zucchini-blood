@@ -48,13 +48,13 @@ fn strip_day(app: App, d: PastDay, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let alpha: f32 = if selected || v.hover_within(v.id_at("day", ix)) { 1.0 } else { 0.8 }
     let style = v.style(ui.Style { pad: ui.Insets.xy(8.0, 4.0), radius: 14.0 })
     v.col_at("day", ix, ui.Box { style, w: .Fixed { pt: w }, gap: 4.0, align: .Center }) { mut v =>
+        v.on_click(.OpenDay(date))
+        v.describe(if selected { ui.SELECTED } else { 0 }, date.label("%A %e %B"))
         activity_rings(mut v, "rings", 48.0, d.rings, app.settings, p, alpha)
         let color = if selected { p.foreground } else { p.mix(p.muted_text, alpha) }
         line(mut v, "weekday", upper(date.label("%a")), Type { size: 10.4, line: 15.6, face: .BoldWidest }, color)
         small_verdict_badge(mut v, "verdict", d.summary.verdict(false), selected, alpha, p)
     }
-    v.on_click(.OpenDay(date))
-    v.describe(if selected { ui.SELECTED } else { 0 }, date.label("%A %e %B"))
 }
 
 fn current_day(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
@@ -97,6 +97,8 @@ fn App.daily_row(app: App, h: Routine, off: bool) -> DailyRow {
         streak: if run.current > 0 { .Some(run) } else { .None }
         disabled: off
         focused: app.focused(.Habit(h.id))
+        at: .Some(.Habit(h.id))
+        pointed: app.hovered == .Some(.Habit(h.id))
         press: .Some(.Do(.ToggleHabit(h.id)))
     }
 }
@@ -110,6 +112,7 @@ fn App.period_row(app: App, h: Routine) -> PeriodRow {
         count: h.count.to_u64()
         target: h.target.to_u64()
         focused: app.focused(.Habit(h.id))
+        pointed: app.hovered == .Some(.Habit(h.id))
         editable: true
     }
 }
@@ -130,6 +133,8 @@ fn carried_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
                 color: app.settings.style(c).color
                 done: k.done
                 focused: app.focused(.Carry { habit: k.id, source: k.source })
+                at: .Some(.Carry { habit: k.id, source: k.source })
+                pointed: app.hovered == .Some(.Carry { habit: k.id, source: k.source })
                 press: .Some(.Do(.ToggleCarry { habit: k.id, source: k.source }))
             } for k in carried if k.category == c]
             category_rows(mut v, c, rows, 0, w - CARD_PAD * 2.0, app.settings, p.in_card())

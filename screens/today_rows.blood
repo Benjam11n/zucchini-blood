@@ -10,6 +10,10 @@ struct DailyRow {
     streak: Option<Streak> = .None
     disabled: bool = false
     focused: bool = false
+    /// The row as the app knows it, if the pointer or the arrow keys matter to it.
+    at: Option<Row> = .None
+    /// Whether the app knows that the pointer is on it.
+    pointed: bool = false
     /// Without it, the row only shows what happened.
     press: Option<Msg> = .None
 }
@@ -43,6 +47,8 @@ fn DailyRow.draw_with(
         opacity: if row.disabled { 0.55 } else { 1.0 }
     }
     v.row(key, ui.Box { style: v.style(shape), h: .Fixed { pt: h }, gap: 12.0, align: .Center }) { mut v =>
+        if live { if row.press is .Some(msg) { v.on_click(msg.clone()) } }
+        v.describe_switch(row.done)
         if row.focused { focus_ring(mut v, w, h, 16.0, p) }
         check_mark(mut v, row.done, row.color)
         let color = if row.done { p.mix(p.muted_text, 0.5) } else { p.text }
@@ -53,8 +59,16 @@ fn DailyRow.draw_with(
         }
         buttons(mut v)
     }
-    if live { if row.press is .Some(msg) { v.on_click(msg.clone()) } }
-    v.describe_switch(row.done)
+    if row.at is .Some(at) { track_pointer(mut v, at, row.pointed) }
+}
+
+/// Tells the app when the pointer enters or leaves the row just drawn.
+fn track_pointer(mut v: ui.View<Msg>, row: Row, known: bool) {
+    v.on_input { move ev => match ev.kind {
+        .Move if !known => .Send(.Hover(.Some(row)))
+        .Leave => .Send(.Hover(.None))
+        _ => .Pass
+    } }
 }
 
 fn check_mark(mut v: ui.View<Msg>, done: bool, color: u32) {
@@ -97,6 +111,7 @@ struct PeriodRow {
     count: u64
     target: u64
     focused: bool = false
+    pointed: bool = false
     editable: bool = false
 }
 
@@ -132,6 +147,7 @@ fn PeriodRow.draw(row: PeriodRow, mut v: ui.View<Msg>, key: str, w: f32, s: Sett
         }
         goal_progress(mut v, row.count, row.target, "", look.color, p)
     }
+    if row.editable { track_pointer(mut v, .Habit(row.habit), row.pointed) }
 }
 
 fn step_button(mut v: ui.View<Msg>, row: PeriodRow, done: bool, color: u32, p: Palette) {
@@ -140,10 +156,10 @@ fn step_button(mut v: ui.View<Msg>, row: PeriodRow, done: bool, color: u32, p: P
     if done {
         let style = v.style(ui.Style { bg: .Some(ink(color)), hover_bg: .Some(ink(bright(color, p.pick_f(1.1, 1.25)))), radius: 14.0 })
         v.row("more", ui.Box { style, w: .Fixed { pt: 24.0 }, h: .Fixed { pt: 24.0 }, align: .Center, justify: .Center }) { mut v =>
+            v.on_click(move more)
+            v.describe(0, name)
             glyph(mut v, "icon", .Plus, 12.0, text_on(color))
         }
-        v.on_click(move more)
-        v.describe(0, name)
     } else {
         icon_button(mut v, "more", name, Look { variant: .Outline, size: .Tiny, icon: .Some(.Plus) }, p, move more)
     }

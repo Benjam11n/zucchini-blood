@@ -2,21 +2,21 @@ namespace zucchini_dev
 
 /// Draws one page of the app without a window and saves it as an image, twice the size.
 fn shoot(app: zucchini.App, w: f32, h: f32, file: str) -> bool needs { ui.WindowHost, zucchini.Mac } {
-    let runner = ui.app.Runner.open_headless<u8, zucchini.Msg>()
+    let runner = ui.app.Runner.open_headless<zucchini.Pane, zucchini.Msg>()
     defer runner.close()
     runner.set_idle_wait_ms(0)
     zucchini.load_fonts(mut runner, "assets/fonts")
     let state = Frame { app: app.clone(), w, h }
     for _ in 0..6 {
-        let _ = runner.next(mut state, |s, mut sh| sh.window(0, "Zucchini", s.w, s.h),
+        let _ = runner.next(mut state, |s, mut sh| sh.window(.Main, "Zucchini", s.w, s.h),
             |_, s, mut v| zucchini.draw_app(s.app, mut v), |mut _s, move _msg, mut _cmds| {})
         if state.app.art.images[0] == ui.ImageId.none() {
-            let _ = runner.with_window(0) { mut w => state.app.art = zucchini.load_art(mut w, "assets/images") }
-            runner.invalidate(0)
+            let _ = runner.with_window(.Main) { mut w => state.app.art = zucchini.load_art(mut w, "assets/images") }
+            runner.invalidate(.Main)
         }
     }
     let saved = false
-    let _ = runner.with_window(0) { mut w => saved = w.screenshot(file) }
+    let _ = runner.with_window(.Main) { mut w => saved = w.screenshot(file) }
     saved
 }
 

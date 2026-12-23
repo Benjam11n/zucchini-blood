@@ -127,7 +127,7 @@ def replay(lines, demo, folder):
     original = [os.path.join(APP, "node_modules/.bin/tsx"), "--tsconfig", os.path.join(APP, "tsconfig.json"),
                 os.path.join(ROOT, "tools/parity/original.mts"), APP]
     results = []
-    for name, command, cwd in (("original", original, APP), ("blood", [os.path.join(ROOT, ".tools/dev")], ROOT)):
+    for name, command, cwd in (("original", original, APP), ("blood", [os.path.join(ROOT, ".tools/dev"), "replay"], ROOT)):
         path = os.path.join(folder, name + ".db")
         for suffix in ("", "-wal", "-shm"):
             if os.path.exists(path + suffix):

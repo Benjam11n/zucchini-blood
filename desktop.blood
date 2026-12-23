@@ -16,17 +16,30 @@ pub extern service Mac {
     fn open_folder(path: [u8]) -> i32 = "zuc_open_folder"
     fn alert(title: [u8], body: [u8]) = "zuc_alert"
     fn open_at_login(wanted: i32) -> i32 = "zuc_open_at_login"
+    /// Shows the system's color window for a color. Each choice arrives as a signal, and `color` tells which.
+    fn pick_color(color: i32) = "zuc_pick_color"
+    fn color() -> i32 = "zuc_color"
+    fn show_titlebar(title: [u8]) = "zuc_show_titlebar"
+    fn round_window(title: [u8], radius: f32) = "zuc_round_window"
     fn image(path: [u8], side: i32, mut out: [u8]) -> i32 = "zuc_image"
 }
 
 /// Something that happened outside the app's windows.
 @derive(Copy, Eq)
-pub enum Signal { Open, ShowWidget, Snooze, Quit, WindDown, Wake, Theme }
+pub enum Signal { Open, ShowWidget, Snooze, Quit, WindDown, Wake, Theme, Color(u32) }
 
 pub fn next_signal() -> Option<Signal> needs { Mac } {
-    let signals: [Signal; 7] = [.Open, .ShowWidget, .Snooze, .Quit, .WindDown, .Wake, .Theme]
-    let code = Mac.signal()
-    if code < 1 || code > 7 { .None } else { .Some(signals[(code - 1).to_u64()]) }
+    match Mac.signal() {
+        1 => .Some(.Open)
+        2 => .Some(.ShowWidget)
+        3 => .Some(.Snooze)
+        4 => .Some(.Quit)
+        5 => .Some(.WindDown)
+        6 => .Some(.Wake)
+        7 => .Some(.Theme)
+        8 => .Some(.Color(Mac.color().to_u32()))
+        _ => .None
+    }
 }
 
 /// Paths are at most 1024 bytes on macOS.

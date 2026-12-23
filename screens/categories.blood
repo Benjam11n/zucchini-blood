@@ -50,10 +50,10 @@ fn category_item(app: App, mut v: ui.View<Msg>, c: Category, w: f32, p: Palette)
         v.row("line", ui.Box { gap: 16.0, align: .Center }) { mut v =>
             let round = v.style(ui.Style { bg: .Some(ink(p.mix(look.color, 32.0 / 255.0))), border: .Some(ink(look.color)), border_w: 1.0, radius: 20.0 })
             v.row("color", ui.Box { style: round, w: .Fixed { pt: 40.0 }, h: .Fixed { pt: 40.0 }, align: .Center, justify: .Center }) { mut v =>
+                v.on_click(.PickColor(c))
+                v.describe(0, "Change ${look.label} color")
                 glyph(mut v, "icon", look.icon, 20.0, accent)
             }
-            v.on_click(.PickColor(c))
-            v.describe(0, "Change ${look.label} color")
             v.col("name", ui.Box { gap: 6.0 }) { mut v =>
                 let shape = quiet_box(mut v, p)
                 v.field("box", "Category name", look.label, shape) { move label =>
@@ -111,12 +111,12 @@ fn panel_button(
         border: .Some(ink(p.pick(p.border, p.input))), border_w: 1.0, radius: 16.0, pad: ui.Insets.xy(11.0, 0.0)
     })
     v.row(key, ui.Box { style, w: .Hug, h: .Fixed { pt: 32.0 }, gap: 6.0, align: .Center }) { mut v =>
+        v.on_click(.Pick(c, panel))
+        v.describe(if open == .Some(panel) { ui.EXPANDED } else { 0 }, label)
         mark(mut v)
         line(mut v, "label", label, BODY.cut(.Medium), p.text)
         glyph(mut v, "more", .ChevronDown, 16.0, p.text)
     }
-    v.on_click(.Pick(c, panel))
-    v.describe(if open == .Some(panel) { ui.EXPANDED } else { 0 }, label)
 }
 
 /// The box around the choices for a color or icon.
@@ -145,10 +145,10 @@ fn color_panel(app: App, mut v: ui.View<Msg>, c: Category, w: f32, p: Palette) {
         }
         let style = v.style(ui.Style { border: .Some(ink(p.mix(p.muted_text, 0.5))), hover_border: .Some(ink(p.foreground)), border_w: 2.0, radius: 16.0 })
         v.row("custom", ui.Box { style, w: .Fixed { pt: 32.0 }, h: .Fixed { pt: 32.0 }, align: .Center, justify: .Center }) { mut v =>
+            v.on_click(.PickColor(c))
+            v.describe(0, "Custom color")
             line(mut v, "plus", "+", BODY, p.muted_text)
         }
-        v.on_click(.PickColor(c))
-        v.describe(0, "Custom color")
     }
 }
 
@@ -169,10 +169,10 @@ fn icon_panel(app: App, mut v: ui.View<Msg>, c: Category, w: f32, p: Palette) {
             })
             let side: ui.Sizing = .Fixed { pt: 36.0 }
             v.row(icon_label(icon), ui.Box { style, w: side, h: side, align: .Center, justify: .Center }) { mut v =>
+                v.on_click(.Change(s.styled(c, CategoryStyle { icon, ..look.clone() })))
+                v.describe(if on { ui.SELECTED } else { 0 }, "Use ${icon_label(icon)} icon for ${look.label}")
                 glyph(mut v, "icon", icon, 20.0, if on { readable(look.color) } else { p.muted_text })
             }
-            v.on_click(.Change(s.styled(c, CategoryStyle { icon, ..look.clone() })))
-            v.describe(if on { ui.SELECTED } else { 0 }, "Use ${icon_label(icon)} icon for ${look.label}")
         }
     }
 }

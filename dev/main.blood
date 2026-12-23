@@ -2,6 +2,7 @@ namespace zucchini_dev
 
 /// replay DATABASE SCRIPT        runs commands and prints what the app would show
 /// shoot DATABASE FOLDER [light] saves an image of every page
+/// drive DATABASE SCRIPT         uses the app as the script says
 fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
     fails { sql.Error, std.sys.IoError, std.Malformed } {
     let args = std.os.args()
@@ -11,9 +12,12 @@ fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
         zucchini.migrate("migrations")?
         match args[0] {
             "replay" => replay(std.sys.Fs.read_text(args[2])?)?
+            "drive" => drive(folder_of(database), std.sys.Fs.read_text(args[2])?)?
             "shoot" => shoot_pages(args[2], !args.contains("light"))?
             _ => return 2
         }
     }
     0
 }
+
+fn folder_of(path: str) -> str { path[0..path.len() - zucchini.file_name(path).len() - 1].clone() }

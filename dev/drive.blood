@@ -1,0 +1,67 @@
+namespace zucchini_dev
+
+/// Runs the app without a window on the data in `folder`, and does what `script` says, one step per line:
+/// "click X Y", "drag X Y DX DY", "scroll X Y DX DY", "key CODE [MODS]", "text WORDS", "hotkey ID",
+/// "wait MS" and "shot FILE". "widget" before a step means the focus widget instead of the main window.
+fn drive(folder: str, script: str)
+    needs { sql.Db, zucchini.Snapshots, zucchini.SQLite, zucchini.Mac, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
+    fails { sql.Error, std.sys.IoError } {
+    let paths = zucchini.Paths { data: folder.clone() }
+    let app = zucchini.start(paths)?
+    let runner = ui.app.Runner.open_headless<zucchini.Pane, zucchini.Msg>()
+    defer runner.close()
+    runner.set_idle_wait_ms(0)
+    runner.set_quit_policy(.Explicit)
+    zucchini.load_fonts(mut runner, paths.fonts())
+    settle(mut runner, mut app, 0)
+    for line in script.trim().lines() {
+        let words: Vec<str> = [w.clone() for w in line.trim().split(" ")]
+        let pane: zucchini.Pane = if words[0] == "widget" { words = words[1..words.len()].to_vec(); .Widget } else { .Main }
+        let n: Vec<i32> = [(std.num.parse_i64(w) ?? 0).to_i32() for w in words]
+        match words[0] {
+            "click" => for kind in [ui.engine.EV_MOVE, ui.engine.EV_DOWN, ui.engine.EV_UP] {
+                post(mut runner, pane, kind, 0, n[1] * 16, n[2] * 16)
+                settle(mut runner, mut app, 0)
+            }
+            "drag" => {
+                post(mut runner, pane, ui.engine.EV_MOVE, 0, n[1] * 16, n[2] * 16)
+                post(mut runner, pane, ui.engine.EV_DOWN, 0, n[1] * 16, n[2] * 16)
+                for i in 1i32..9 { post(mut runner, pane, ui.engine.EV_MOVE, 0, n[1] * 16 + n[3] * i * 2, n[2] * 16 + n[4] * i * 2) }
+                settle(mut runner, mut app, 0)
+                post(mut runner, pane, ui.engine.EV_UP, 0, (n[1] + n[3]) * 16, (n[2] + n[4]) * 16)
+            }
+            "scroll" => {
+                post(mut runner, pane, ui.engine.EV_MOVE, 0, n[1] * 16, n[2] * 16)
+                post(mut runner, pane, ui.engine.EV_SCROLL, ui.engine.WHEEL_PRECISE, -n[3] * 16, -n[4] * 16)
+            }
+            "key" => post(mut runner, pane, ui.engine.EV_KEY, if n.len() > 2 { n[2].to_u32() } else { 0 }, n[1], 0)
+            "text" => for c in line[(line.find("text ") ?? 0) + 5..line.len()].chars() { post(mut runner, pane, ui.engine.EV_TEXT, 0, 0, c.to_i32()) }
+            "hotkey" => post(mut runner, pane, ui.engine.EV_HOTKEY, 0, n[1], 0)
+            "wait" => settle(mut runner, mut app, n[1].to_i64())
+            "shot" => {
+                let saved = false
+                let _ = runner.with_window(pane) { mut w => saved = w.screenshot(words[1]) }
+                if !saved { std.sys.Stdio.write_out("no image for ${words[1]}\n")? }
+            }
+            _ => std.sys.Stdio.write_out("unknown step: $line\n")?
+        }
+        settle(mut runner, mut app, 0)
+    }
+}
+
+fn post(mut runner: ui.app.Runner<zucchini.Pane, zucchini.Msg>, pane: zucchini.Pane, kind: u32, mods: u32, a: i32, b: i32)
+    needs { ui.WindowHost } {
+    let _ = runner.with_window(pane) { mut w => { let _ = w.post_event(kind, mods, a, b) } }
+}
+
+/// Lets the app take its turns for a time, and a few more to come to rest.
+fn settle(mut runner: ui.app.Runner<zucchini.Pane, zucchini.Msg>, mut app: zucchini.App, ms: i64)
+    needs { sql.Db, zucchini.Snapshots, zucchini.SQLite, zucchini.Mac, ui.WindowHost, std.sys.Fs, std.sys.Clock } {
+    let end = std.sys.Clock.now() + ms.to_u64() * 1_000_000
+    let rest: u64 = 0
+    while rest < 6 {
+        if std.sys.Clock.now() >= end { rest += 1 }
+        let _ = runner.next(mut app, zucchini.declare, zucchini.draw_pane, |mut app, move msg, mut cmds| zucchini.update(mut app, move msg, mut cmds))
+        app.equip(mut runner)
+    }
+}

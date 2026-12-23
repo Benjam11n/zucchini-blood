@@ -201,11 +201,11 @@ fn appearance_card(app: App, mut v: ui.View<Msg>, p: Palette) {
                     pad: ui.Insets.xy(17.0, 13.0)
                 })
                 v.col(theme.name(), ui.Box { style, gap: 8.0, align: .Center }) { mut v =>
+                    v.on_click(.Change(Settings { theme, ..app.settings.clone() }))
+                    v.describe(if on { ui.SELECTED } else { 0 }, theme.label())
                     glyph(mut v, "icon", icon, 20.0, p.mix(color, 0.7))
                     line(mut v, "label", theme.label(), SMALL, color)
                 }
-                v.on_click(.Change(Settings { theme, ..app.settings.clone() }))
-                v.describe(if on { ui.SELECTED } else { 0 }, theme.label())
             }
         }
     }

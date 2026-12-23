@@ -1,0 +1,70 @@
+namespace zucchini
+
+pub const WIDGET_WIDTH: f32 = 188.0
+pub const WIDGET_HEIGHT: f32 = 48.0
+
+const WIDGET_TAG: Type = Type { size: 11.2, line: 16.0, face: .BoldWide }
+
+/// How wide the name of a break is, with the space around it.
+fn Rest.width(kind: Rest) -> f32 { match kind { .Short => 107.0, .Long => 101.0 } }
+
+/// The widget grows with what there is to press.
+pub fn widget_size(t: Timer) -> ui.app.Size {
+    let w = match t.stage {
+        .Idle => WIDGET_WIDTH
+        .Focus { .. } => WIDGET_WIDTH + 28.0
+        .Break { kind, .. } => WIDGET_WIDTH + 56.0 + 8.0 + kind.width()
+    }
+    ui.app.Size { w, h: WIDGET_HEIGHT }
+}
+
+/// The small window with the timer that stays over other apps. Dragging it moves it.
+pub fn draw_widget(app: App, mut v: ui.View<Msg>) {
+    let p = app.palette()
+    let t = app.focus.timer
+    let left = t.left(app.at.ms)
+    let style = v.style(ui.Style {
+        bg: .Some(ink(p.background)), border: .Some(ink(p.border)), border_w: 1.0
+        radius: WIDGET_HEIGHT / 2.0, pad: ui.Insets.xy(9.0, 7.0)
+    })
+    v.key(.Space, ui.Mods {}, .ToggleTimer)
+    v.key(.Char { ch: 114 }, ui.Mods {}, .ResetTimer)
+    v.row("widget", ui.Box { style, h: .Fill, gap: 8.0, align: .Center }) { mut v =>
+        let rest: Option<Rest> = match t.stage { .Break { kind, .. } => .Some(kind), _ => .None }
+        let color = if t.final_minute(left) { AMBER_LIGHT } else if rest.is_some() { p.muted_text } else { p.text }
+        line_in(mut v, "time", countdown(left), .Fixed { pt: 56.0 }, Type { size: 18.0, line: 18.0, face: .BoldMetric }, color)
+        if rest is .Some(kind) {
+            let name = "${upper(kind.name())} BREAK"
+            pill(mut v, "break", name, WIDGET_TAG, 22.0, 9.0, .Some(p.muted), .Some(p.border), p.muted_text)
+        }
+        widget_buttons(mut v, t, rest, p)
+        v.row("day", ui.Box { w: .Hug, pad: ui.Insets.xy(2.0, 0.0) }) { mut v =>
+            activity_rings(mut v, "rings", 28.0, app.board.today.rings, app.settings, p)
+        }
+        widget_button(mut v, "close", "Close widget", .Ghost, .X, p, .HideWidget)
+    }
+    v.on_drag { e => if e.kind is .Move { .Some(.MoveWidget { dx: e.dx, dy: e.dy }) } else { .None } }
+}
+
+fn widget_buttons(mut v: ui.View<Msg>, t: Timer, rest: Option<Rest>, p: Palette) {
+    let style = v.style(ui.Style {
+        bg: .Some(ink(p.muted)), border: .Some(ink(p.border)), border_w: 1.0, radius: 16.0, pad: ui.Insets.all(5.0)
+    })
+    let p = p.on(p.muted)
+    v.row("buttons", ui.Box { style, w: .Hug, h: .Fixed { pt: 34.0 }, gap: 4.0, align: .Center }) { mut v =>
+        if t.running() {
+            widget_button(mut v, "toggle", "Pause timer", .Secondary, .Pause, p, .ToggleTimer)
+        } else {
+            let name = if t.stage is .Idle { "Start timer" } else { "Resume timer" }
+            widget_button(mut v, "toggle", name, .Primary, .Play, p, .ToggleTimer)
+        }
+        if !(t.stage is .Idle) { widget_button(mut v, "reset", "Reset timer", .Ghost, .RotateCcw, p, .ResetTimer) }
+        if rest is .Some(kind) {
+            widget_button(mut v, "skip", "Skip ${kind.name()} break", .Ghost, .SkipForward, p, .SkipBreak)
+        }
+    }
+}
+
+fn widget_button(mut v: ui.View<Msg>, key: str, name: str, variant: Variant, icon: Icon, p: Palette, move msg: Msg) {
+    icon_button(mut v, key, name, Look { variant, size: .Tiny, glyph: .Some(14.0), icon: .Some(icon) }, p, move msg)
+}

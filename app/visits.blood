@@ -1,0 +1,43 @@
+namespace zucchini
+
+/// Goes to a page and reads what it shows.
+fn App.open(mut app: App, page: Page) needs { sql.Db, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+    app.page = page
+    app.menu = .None
+    app.dialog = .None
+    app.hovered = .None
+    app.editor = HabitEditor {}
+    app.prefs.result = .None
+    match page {
+        .Focus => app.focus.reload(app.at)?
+        .Insights => app.insights = .Some(insights(app.at.date, app.range)?)
+        .History => {
+            app.history.years = history_years(app.at.date)?
+            let day = app.history.date
+            app.show_date(day)?
+        }
+        _ => ()
+    }
+}
+
+/// Shows a day beside the page, and the month it is in.
+fn App.show_date(mut app: App, day: Date) needs { sql.Db } fails { sql.Error } {
+    app.menu = .None
+    app.history.date = day
+    let year = year_span(day.year())?
+    app.history.days = past_days(year, app.board.today)?
+    app.history.cells = contribution_cells(app.history.days, year, app.at.date)
+}
+
+fn App.see_review(mut app: App, on: bool) needs { sql.Db } fails { sql.Error } {
+    app.history.reviewing = on
+    if !on { return }
+    app.history.weeks = reviewed_weeks(app.at.date)?
+    app.history.review = if app.history.weeks.is_empty() { .None } else { .Some(review(app.history.weeks[0].week)?) }
+}
+
+fn App.dismiss_review(mut app: App) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let .Some(week) = app.fresh_review.take() else { return }
+    app.memory.reviewed = week.start.key()
+    save_memory(app.memory, app.paths)?
+}

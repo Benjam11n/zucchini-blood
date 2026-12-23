@@ -86,14 +86,14 @@ fn habit_line(app: App, mut v: ui.View<Msg>, h: Routine, open: bool, alpha: f32,
     let look = app.settings.style(h.category)
     let hover = v.style(ui.Style { radius: 16.0, pad: ui.Insets.xy(12.0, 0.0), hover_bg: .Some(ink(p.mix(p.muted, 0.25))) })
     v.row("open", ui.Box { style: hover, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+        v.on_click(.Expand(h.id))
+        v.describe(if open { ui.EXPANDED } else { 0 }, "Edit ${h.name}")
         line_in(mut v, "name", h.name, .Fill, BODY, p.mix(p.text, alpha))
         let tag = Type { size: 10.88, line: 15.54, face: .Medium }
         pill(mut v, "category", look.label, tag, 19.5, 8.0, .Some(p.mix(look.color, alpha)), .None, text_on(look.color))
         line(mut v, "cadence", cadence_text(h.frequency, h.weekdays, h.target), SMALL, p.mix(p.muted_text, alpha))
         if h.paused { pill(mut v, "paused", "Paused", tag, 21.5, 9.0, .None, .Some(p.mix(p.border, 0.7)), p.muted_text) }
     }
-    v.on_click(.Expand(h.id))
-    v.describe(if open { ui.EXPANDED } else { 0 }, "Edit ${h.name}")
 }
 
 fn order_buttons(mut v: ui.View<Msg>, section: [Routine], i: u64, p: Palette) {

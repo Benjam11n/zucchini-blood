@@ -85,15 +85,16 @@ fn button_icon<M>(mut v: ui.View<M>, icon: Icon, size: f32, color: u32, hover: u
 
 /// A button. `label` is drawn unless it is only a name for an icon button: see `icon_button`.
 pub fn button<M>(mut v: ui.View<M>, key: str, label: str, look: Look, p: Palette, move msg: M) {
-    pressable(mut v, key, label, true, look, p, move msg)
+    pressable(mut v, key, .Some(label.clone()), label, look, p, move msg)
 }
 
 /// A square button with an icon. `name` is for assistive technology.
 pub fn icon_button<M>(mut v: ui.View<M>, key: str, name: str, look: Look, p: Palette, move msg: M) {
-    pressable(mut v, key, name, false, look, p, move msg)
+    pressable(mut v, key, .None, name, look, p, move msg)
 }
 
-fn pressable<M>(mut v: ui.View<M>, key: str, label: str, labelled: bool, look: Look, p: Palette, move msg: M) {
+/// `label` is drawn, `name` is for assistive technology.
+fn pressable<M>(mut v: ui.View<M>, key: str, label: Option<str>, name: str, look: Look, p: Palette, move msg: M) {
     let tone = look.variant.tone(p)
     let m = look.size.measure()
     let glow = if p.dark { 1.25 } else { 1.1 }
@@ -109,22 +110,22 @@ fn pressable<M>(mut v: ui.View<M>, key: str, label: str, labelled: bool, look: L
         border: .Some(ink(p.mix(tone.border ?? p.surface, strength)))
         border_w: 1.0
         radius: if look.round { m.height / 2.0 } else { m.radius }
-        pad: ui.Insets.xy(if labelled { look.pad ?? m.pad } else { 0.0 }, 0.0)
+        pad: ui.Insets.xy(if label.is_some() { look.pad ?? m.pad } else { 0.0 }, 0.0)
     })
-    let w: ui.Sizing = if labelled { look.w } else { .Fixed { pt: m.height } }
+    let w: ui.Sizing = if label.is_some() { look.w } else { .Fixed { pt: m.height } }
     let shape = ui.Box { style, w, h: .Fixed { pt: look.h ?? m.height }, gap: m.gap, align: .Center, justify: .Center }
     v.row(key, shape) { mut v =>
+        if look.disabled {
+            v.describe(ui.DISABLED, name)
+        } else {
+            v.on_click(move msg)
+            v.describe(0, name)
+        }
         if look.icon is .Some(icon) && !look.trailing { button_icon(mut v, icon, look.glyph ?? m.icon, text, hover_text) }
-        if labelled {
+        if label is .Some(label) {
             let style = v.style(follow(m.text, text, hover_text))
             v.text_box("label", label, .Hug, .Fixed { pt: m.text.line }, style)
         }
         if look.icon is .Some(icon) && look.trailing { button_icon(mut v, icon, look.glyph ?? m.icon, text, hover_text) }
-    }
-    if look.disabled {
-        v.describe(ui.DISABLED, label)
-    } else {
-        v.on_click(move msg)
-        v.describe(0, label)
     }
 }

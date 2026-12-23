@@ -1,0 +1,56 @@
+namespace zucchini
+
+/// What the app remembers between launches besides the user's data.
+@derive(std.Json, Eq)
+pub struct Memory {
+    /// The streak and freezes the user last saw.
+    streak: Option<u64> = .None
+    freezes: u64 = 0
+    /// The Monday of the last week whose review was seen.
+    reviewed: str = ""
+}
+
+fn memory_file(paths: Paths) -> str { "${paths.data}/memory.json" }
+
+/// A file that is missing or damaged only means that nothing is remembered.
+pub fn load_memory(paths: Paths) -> Memory needs { std.sys.Fs } {
+    try { std.json.decode<Memory>(std.sys.Fs.read_text(memory_file(paths))?)? } catch { _ => Memory {} }
+}
+
+pub fn save_memory(m: Memory, paths: Paths) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.write_atomic(memory_file(paths), std.json.encode(m))?
+}
+
+/// What happened to the streak since the user last saw it.
+@derive(Copy, Eq)
+pub enum StreakNews { Lost, Saved }
+
+pub fn Memory.news(m: Memory, now: Streak) -> Option<StreakNews> {
+    let .Some(seen) = m.streak else { return .None }
+    if now.current == 0 && seen > 0 { return .Some(.Lost) }
+    if now.freezes < m.freezes { .Some(.Saved) } else { .None }
+}
+
+/// How far today's habits got with the last change.
+@derive(Copy, Eq)
+pub enum Milestone { Half, All }
+
+pub fn milestone(before: u64, now: Score) -> Option<Milestone> {
+    if before >= now.done { return .None }
+    if now.total > 0 && now.done == now.total { return .Some(.All) }
+    let half = (now.total + 1) / 2
+    if now.total > 1 && before < half && now.done >= half { .Some(.Half) } else { .None }
+}
+
+test "the streak and the day's progress lead to the right news" {
+    let seen = Memory { streak: .Some(4), freezes: 1 }
+    assert seen.news(Streak { current: 0, best: 4, freezes: 1 }) == .Some(.Lost)
+    assert seen.news(Streak { current: 4, best: 4, freezes: 0 }) == .Some(.Saved)
+    assert seen.news(Streak { current: 5, best: 5, freezes: 2 }).is_none()
+    assert Memory {}.news(Streak { current: 0, best: 0, freezes: 0 }).is_none()
+
+    assert milestone(1, Score { done: 2, total: 3 }) == .Some(.Half)
+    assert milestone(2, Score { done: 3, total: 3 }) == .Some(.All)
+    assert milestone(3, Score { done: 2, total: 3 }).is_none() && milestone(0, Score { done: 1, total: 4 }).is_none()
+    assert milestone(0, Score { done: 1, total: 1 }) == .Some(.All)
+}

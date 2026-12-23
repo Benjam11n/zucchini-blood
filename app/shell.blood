@@ -22,10 +22,23 @@ pub fn draw_app(app: App, mut v: ui.View<Msg>) {
             }
             if beside > 0.0 { side_column(app, mut v, beside, wider, p) }
         }
-        if app.page == .Today && app.past.is_none() && app.dialog.is_none() && size.w >= 768.0 { draw_key_hint(app, mut v, p) }
+        if app.page == .Today && app.past.is_none() && app.dialog.is_none() {
+            row_keys(mut v)
+            if size.w >= 768.0 { draw_key_hint(app, mut v, p) }
+        }
         if app.page == .Settings { save_status(app, mut v, p) }
         draw_dialog(app, mut v, p)
     }
+}
+
+/// The keys that move between the rows of Today and change them.
+fn row_keys(mut v: ui.View<Msg>) {
+    v.key(.Down, ui.Mods {}, .Move { back: false, unfinished: false })
+    v.key(.Up, ui.Mods {}, .Move { back: true, unfinished: false })
+    v.key(.Char { ch: 110 }, ui.Mods {}, .Move { back: false, unfinished: true })
+    v.key(.Char { ch: 110 }, ui.Mods { shift: true }, .Move { back: true, unfinished: true })
+    for key in [ui.KeyIn.Space, .Enter, .Right] { v.key(key, ui.Mods {}, .Act) }
+    v.key(.Left, ui.Mods {}, .Subtract)
 }
 
 fn draw_page(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
@@ -70,23 +83,23 @@ fn side_nav(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
                         radius: 16.0
                     })
                     v.stack(page.label(), ui.Box { w: side, h: side }) { mut v =>
+                        v.on_click(.Open(page))
+                        v.describe(if here { ui.SELECTED } else { 0 }, page.label())
                         if here { drop_shadow(mut v, 56.0, 56.0, 16.0, p) }
                         v.row("button", ui.Box { style, h: .Fill, align: .Center, justify: .Center }) { mut v =>
                             glyph(mut v, "icon", page.icon(), 20.0, color)
                         }
                     }
-                    v.on_click(.Open(page))
-                    v.describe(if here { ui.SELECTED } else { 0 }, page.label())
                 }
             }
             push_apart(mut v, "space")
             let round = v.style(ui.Style { border: .Some(ink(line_color)), border_w: 1.0, radius: 20.0, hover_bg: .Some(ink(p.mix(p.input, 0.5))) })
             let side: ui.Sizing = .Fixed { pt: 40.0 }
             v.row("help", ui.Box { style: round, w: side, h: side, align: .Center, justify: .Center }) { mut v =>
+                v.on_click(.Show(.Features(0)))
+                v.describe(0, "Open feature highlights")
                 glyph(mut v, "icon", .CircleHelp, 20.0, p.muted_text)
             }
-            v.on_click(.Show(.Features(0)))
-            v.describe(0, "Open feature highlights")
         }
         fill(mut v, "edge", .Fixed { pt: 1.0 }, .Fill, 0.0, over(p.background, p.border, 0.7))
     }

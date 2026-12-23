@@ -54,14 +54,16 @@ pub struct FocusState {
     /// The runs whose details show.
     open: Vec<str> = []
     fault: bool = false
+    /// Whether the small window with the timer shows, and the place of its bottom left corner.
     widget: bool = false
+    place: Option<ui.app.Point> = .None
 }
 
 /// What the habit manager is in the middle of.
 pub struct HabitEditor {
     draft: HabitDraft = HabitDraft {}
-    /// The habit that was just added.
-    added: str = ""
+    /// The habit that was just added, and until when to say so.
+    added: Option<(str, i64)> = .None
     /// The habit whose details show, and its name while it is typed.
     open: Option<i64> = .None
     name: str = ""
@@ -72,21 +74,35 @@ pub struct HabitEditor {
 @derive(Copy)
 pub struct Drag { habit: i64, by: i64 }
 
-pub struct Undo { text: str, command: Command }
+/// A change that can be taken back until a moment, in milliseconds.
+pub struct Undo { text: str, command: Command, until: i64 }
 
 /// The settings on screen, which save themselves shortly after a change.
 pub struct Preferences {
     tab: Tab = .General
     saved: Settings
     failed: bool = false
+    /// When to save the changes on screen.
+    due: Option<i64> = .None
     panels: [Option<Panel>; 3] = [.None; 3]
+    /// The category whose color the system's color window sets.
+    coloring: Option<Category> = .None
     /// Minutes typed for the weekly and the monthly focus goal.
     weekly: Option<str> = .None
     monthly: Option<str> = .None
     /// What the last action on the data led to, and whether that is an error.
     result: Option<(str, bool)> = .None
-    shortcut_faults: Vec<str> = []
+    shortcuts: Shortcuts = Shortcuts {}
 }
+
+/// The shortcuts that work outside the app: what the system knows of the settings.
+pub struct Shortcuts {
+    toggle: Hotkey = Hotkey {}
+    reset: Hotkey = Hotkey {}
+}
+
+/// `wanted` is what was last asked for, and `active` what works.
+pub struct Hotkey { wanted: str = "", active: str = "" }
 
 pub struct HistoryState {
     reviewing: bool = false
@@ -102,7 +118,21 @@ pub struct HistoryState {
     review: Option<Review> = .None
 }
 
-pub struct Toast { id: i64, title: str, body: str, picture: Picture }
+/// A message in the corner until a moment, in milliseconds. One without a picture is about an error.
+pub struct Toast { title: str, body: str = "", picture: Option<Picture> = .None, until: i64 }
+
+/// Confetti from a point on the monotonic clock until a moment, in milliseconds.
+@derive(Copy)
+pub struct Party { start_ns: u64, until: i64 }
+
+/// The folders with the user's data and with what ships with the app.
+pub struct Paths { data: str = "", assets: str = "." }
+
+pub fn Paths.database(p: Paths) -> str { "${p.data}/zucchini.db" }
+pub fn Paths.backups(p: Paths) -> str { "${p.data}/Backups" }
+pub fn Paths.migrations(p: Paths) -> str { "${p.assets}/migrations" }
+pub fn Paths.fonts(p: Paths) -> str { "${p.assets}/assets/fonts" }
+pub fn Paths.images(p: Paths) -> str { "${p.assets}/assets/images" }
 
 pub struct App {
     at: Moment
@@ -134,10 +164,17 @@ pub struct App {
     /// A finished week whose review the user has not seen.
     fresh_review: Option<Period> = .None
     toasts: Vec<Toast> = []
-    /// The number of the running celebration, and when it started.
-    party: Option<(i64, u64)> = .None
+    party: Option<Party> = .None
     /// Whether macOS itself is dark.
     night: bool = true
+    /// Whether the main window is closed, and whether it has the keyboard.
+    hidden: bool = false
+    active: bool = false
+    paths: Paths = Paths {}
+    memory: Memory = Memory {}
+    reminders: ReminderLog = ReminderLog {}
+    /// The pipe that tells of signals from the system.
+    signals: i32 = -1
     art: Art = Art {}
 }
 

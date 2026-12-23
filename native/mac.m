@@ -9,7 +9,8 @@
 #include <unistd.h>
 
 // Keep in step with `Signal` in desktop.blood.
-enum { SIGNAL_OPEN = 1, SIGNAL_WIDGET, SIGNAL_SNOOZE, SIGNAL_QUIT, SIGNAL_WIND_DOWN, SIGNAL_WAKE, SIGNAL_THEME };
+enum { SIGNAL_OPEN = 1, SIGNAL_WIDGET, SIGNAL_SNOOZE, SIGNAL_QUIT, SIGNAL_WIND_DOWN, SIGNAL_WAKE, SIGNAL_THEME,
+       SIGNAL_COLOR };
 
 static int wake_pipe[2] = {-1, -1};
 
@@ -36,6 +37,10 @@ static int32_t give(NSString *value, uint8_t *out, size_t room) {
 - (void)menuItem:(NSMenuItem *)item { signal_app((uint8_t)item.tag); }
 - (void)woke:(NSNotification *)note { signal_app(SIGNAL_WAKE); }
 - (void)themeChanged:(NSNotification *)note { signal_app(SIGNAL_THEME); }
+
+- (void)colorChanged:(NSColorPanel *)panel { signal_app(SIGNAL_COLOR); }
+/// A click on the icon in the Dock.
+- (void)reopen:(NSAppleEventDescriptor *)event reply:(NSAppleEventDescriptor *)reply { signal_app(SIGNAL_OPEN); }
 
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
        willPresentNotification:(UNNotification *)notification
@@ -69,6 +74,8 @@ int32_t zuc_start(void) {
                                                            name:NSWorkspaceDidWakeNotification object:nil];
     [NSDistributedNotificationCenter.defaultCenter addObserver:delegate selector:@selector(themeChanged:)
                                                           name:@"AppleInterfaceThemeChangedNotification" object:nil];
+    [NSAppleEventManager.sharedAppleEventManager setEventHandler:delegate andSelector:@selector(reopen:reply:)
+                                                   forEventClass:kCoreEventClass andEventID:kAEReopenApplication];
     UNUserNotificationCenter *center = notifications();
     center.delegate = delegate;
     [center requestAuthorizationWithOptions:UNAuthorizationOptionAlert | UNAuthorizationOptionSound
@@ -104,7 +111,58 @@ int32_t zuc_resources(uint8_t *out, size_t room) {
     return give(NSBundle.mainBundle.bundleIdentifier ? NSBundle.mainBundle.resourcePath : nil, out, room);
 }
 
-void zuc_activate(void) { [NSApp activateIgnoringOtherApps:YES]; }
+/// Brings the app to the front, with its windows out of the Dock.
+void zuc_activate(void) {
+    for (NSWindow *window in NSApp.windows) if (window.miniaturized) [window deminiaturize:nil];
+    [NSApp activateIgnoringOtherApps:YES];
+}
+
+// MARK: Windows
+
+static NSWindow *window_named(const uint8_t *title, size_t length) {
+    NSString *name = text(title, length);
+    for (NSWindow *window in NSApp.windows) if ([window.title isEqualToString:name]) return window;
+    return nil;
+}
+
+/// Shows the usual title bar over the content, which the toolkit hides.
+void zuc_show_titlebar(const uint8_t *title, size_t length) {
+    NSWindow *window = window_named(title, length);
+    window.titlebarAppearsTransparent = NO;
+    window.titleVisibility = NSWindowTitleVisible;
+}
+
+/// Cuts the corners of a window without a title bar.
+void zuc_round_window(const uint8_t *title, size_t length, float radius) {
+    NSWindow *window = window_named(title, length);
+    window.contentView.layer.cornerRadius = radius;
+    window.contentView.layer.masksToBounds = YES;
+    [window invalidateShadow];
+}
+
+// MARK: Colors
+
+void zuc_pick_color(int32_t color) {
+    NSColorPanel *panel = NSColorPanel.sharedColorPanel;
+    panel.target = nil;
+    panel.showsAlpha = NO;
+    panel.color = [NSColor colorWithSRGBRed:((color >> 16) & 255) / 255.0 green:((color >> 8) & 255) / 255.0
+                                       blue:(color & 255) / 255.0 alpha:1];
+    panel.continuous = YES;
+    panel.target = delegate;
+    panel.action = @selector(colorChanged:);
+    [panel makeKeyAndOrderFront:nil];
+}
+
+/// The color in the color window, as 0xRRGGBB.
+int32_t zuc_color(void) {
+    NSColor *color = [NSColorPanel.sharedColorPanel.color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    int32_t rgb = 0;
+    for (NSNumber *part in @[ @(color.redComponent), @(color.greenComponent), @(color.blueComponent) ]) {
+        rgb = rgb << 8 | (int32_t)lround(MIN(MAX(part.doubleValue, 0), 1) * 255);
+    }
+    return rgb;
+}
 
 // MARK: Menu bar
 

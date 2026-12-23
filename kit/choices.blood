@@ -53,11 +53,11 @@ fn draw_chip<M: std.Clone>(mut v: ui.View<M>, key: str, chip: Chip<M>, p: Palett
         pad: ui.Insets.xy(11.0, 0.0)
     })
     v.row(key, ui.Box { style, w: .Hug, h: .Fixed { pt: 25.4 }, gap: 6.0, align: .Center }) { mut v =>
+        v.on_click(chip.msg.clone())
+        v.describe(if chip.on { ui.SELECTED } else { 0 }, chip.label)
         if chip.icon is .Some(icon) { glyph(mut v, "icon", icon, 12.0, if chip.on { color } else { readable(chip.color) }) }
         v.text_box("label", chip.label, .Hug, .Fixed { pt: CHIP_TEXT.line }, v.style(follow(CHIP_TEXT, color, hover)))
     }
-    v.on_click(chip.msg.clone())
-    v.describe(if chip.on { ui.SELECTED } else { 0 }, chip.label)
 }
 
 /// One of the views a row of tabs switches between.
@@ -80,11 +80,11 @@ pub fn tabs<M: std.Clone>(mut v: ui.View<M>, key: str, items: [TabItem<M>], w: u
             })
             let each: ui.Sizing = if w is .Hug { .Hug } else { .Fill }
             v.row_ix(i, ui.Box { style, w: each, h: .Fixed { pt: height }, gap: 8.0, align: .Center, justify: .Center }) { mut v =>
+                v.on_click(tab.msg.clone())
+                v.describe(if tab.on { ui.SELECTED } else { 0 }, tab.label)
                 if tab.icon is .Some(icon) { glyph(mut v, "icon", icon, 16.0, color) }
                 line(mut v, "label", tab.label, if small { SMALL.cut(.Medium) } else { BODY.cut(.Medium) }, color)
             }
-            v.on_click(tab.msg.clone())
-            v.describe(if tab.on { ui.SELECTED } else { 0 }, tab.label)
         }
     }
 }

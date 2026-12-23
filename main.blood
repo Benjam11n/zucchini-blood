@@ -1,3 +1,45 @@
 namespace zucchini
 
-fn main() {}
+/// zucchini [--data FOLDER]
+/// Without a folder, the data is in the user's Library.
+fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Clock } {
+    provide { SQLite, Mac } {
+        let args = std.os.args()
+        let folder: Option<str> = if args.len() == 2 && args[0] == "--data" { .Some(args[1].clone()) } else { .None }
+        if folder.is_none() && Mac.other_copy() == 1 { return 0 }
+        let paths = Paths { data: folder ?? library_folder(), assets: asset_folder() }
+        try {
+            std.sys.Fs.make_dir_all(paths.data)?
+            provide { Database(paths.database(), .Edit), ui.WindowHost } { run(paths)? }
+        } catch {
+            sql.Error.MigrationMismatch { .. } => {
+                Mac.alert("Zucchini needs an update", "Your data was last used by a newer version of Zucchini. It has not been changed.")
+                return 1
+            }
+            _ => {
+                Mac.alert("Zucchini needs to close", "Zucchini hit an unexpected error and will close. Please reopen the app.")
+                return 1
+            }
+        }
+        0
+    }
+}
+
+fn library_folder() -> str needs { std.sys.Env } {
+    "${std.sys.home_dir() ?? "."}/Library/Application Support/Zucchini Blood"
+}
+
+fn run(paths: Paths) needs { sql.Db, Snapshots, SQLite, Mac, ui.WindowHost, std.sys.Fs, std.sys.Clock }
+    fails { sql.Error, std.sys.IoError } {
+    migrate(paths.migrations())?
+    let app = start(paths)?
+    app.signals = Mac.start()
+    let runner = ui.app.Runner.open<Pane, Msg>()
+    defer runner.close()
+    runner.set_quit_policy(.Explicit)
+    load_fonts(mut runner, paths.fonts())
+    while runner.next(mut app, declare, draw_pane, |mut app, move msg, mut cmds| update(mut app, move msg, mut cmds)) {
+        app.equip(mut runner)
+    }
+    if app.prefs.due.is_some() { app.store_settings()? }
+}

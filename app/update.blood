@@ -1,0 +1,130 @@
+namespace zucchini
+
+/// Lets the app act on a message. What goes wrong is shown, and never leaves a half-made change on screen.
+pub fn update(mut app: App, move msg: Msg, mut cmds: ui.Cmds<Msg>)
+    needs { sql.Db, Snapshots, SQLite, Mac, std.sys.Fs, std.sys.Clock } {
+    try {
+        if msg.leaves_box() { app.settle()? }
+        app.act(move msg, mut cmds)?
+    } catch {
+        sql.Error.NotFound => app.warn("That is no longer there.")
+        _ => app.warn("Zucchini could not save that change. Try again.")
+    }
+}
+
+/// Whether the user is done with the box they were typing in, and with a button that waited for a second click.
+fn Msg.leaves_box(msg: Msg) -> bool {
+    !(msg is (.Type(_) | .RenameStep(_, _) | .RenameHabit(_) | .Tick | .Signalled | .Changed(_) | .Hover(_) | .MoveWidget { .. }))
+}
+
+/// Reads what was typed in the box that was just left.
+fn App.settle(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+    app.armed = ""
+    if app.typing.take() is .Some(typing) { app.change(app.settings.typed(typing)) }
+    if app.renaming.take() is .Some((id, name)) {
+        for step in app.board.steps.clone() {
+            if step.id == id && step.name != name.trim() && valid_name(name, 120) { app.run(.RenameStep(id, name.clone()))? }
+        }
+    }
+    if app.editor.open is .Some(id) && app.board.habit(id) is .Some(h) {
+        if h.name == app.editor.name.trim() || !valid_name(app.editor.name, HABIT_NAME) { app.editor.name = h.name.clone() }
+        else { app.run(.EditHabit(id, HabitDraft { name: app.editor.name.clone(), ..h.draft() }))? }
+    }
+}
+
+fn App.act(mut app: App, move msg: Msg, mut cmds: ui.Cmds<Msg>)
+    needs { sql.Db, Snapshots, SQLite, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+    match move msg {
+        .Open(page) => app.open(page)?
+        .Do(command) => app.run(move command)?
+        .Undo => if app.undo.take() is .Some(undo) { app.run(undo.command.clone())? }
+        .Show(dialog) => app.dialog = .Some(move dialog)
+        .CloseDialog => { app.dialog = .None; app.editor = HabitEditor {} }
+        .Toggle(menu) => app.menu = if app.menu == .Some(menu) { .None } else { .Some(menu) }
+        .CloseMenu => app.menu = .None
+        .Arm(key) => app.armed = move key
+
+        .OpenDay(day) => app.past = day_detail(day, app.board.today)?
+        .CloseDay => app.past = .None
+        .Move { back, unfinished } => {
+            app.cursor = app.board.step(app.cursor, back, unfinished)
+            app.pointing = false
+            app.hovered = .None
+        }
+        .Act => app.act_on_row()?
+        .Subtract => app.subtract_on_row()?
+        .Hover(row) => app.hovered = row
+
+        .Type(typing) => app.typing = .Some(move typing)
+        .Settle => ()
+
+        .ToggleTimer => app.toggle_timer()?
+        .ResetTimer => app.reset_timer()?
+        .SkipBreak => app.set_timer(app.focus.timer.skip_break(app.settings.plan, app.at.ms))?
+        .ShowWidget => app.focus.widget = true
+        .HideWidget => app.focus.widget = false
+        .ToggleRun(id) => toggle_in(mut app.focus.open, id)
+        .MoveWidget { dx, dy } => if app.focus.place is .Some(at) { app.focus.place = .Some(ui.app.Point { x: at.x + dx, y: at.y - dy }) }
+
+        .NewStep(text) => app.new_step = move text
+        .AddStep => if valid_name(app.new_step, 120) {
+            app.run(.AddStep(app.new_step.clone()))?
+            app.new_step = ""
+        }
+        .RenameStep(id, name) => app.renaming = .Some((id, move name))
+
+        .Draft(form) => app.editor.draft = move form
+        .AddHabit => app.add_habit()?
+        .Expand(id) => {
+            app.editor.open = if app.editor.open == .Some(id) { .None } else { .Some(id) }
+            app.editor.name = match app.board.habit(id) { .Some(h) => h.name.clone(), .None => "" }
+        }
+        .RenameHabit(name) => app.editor.name = move name
+        .SortHabits => app.sort_habits()?
+        .Drag { habit, by, dropped } => {
+            app.editor.drag = if dropped { .None } else { .Some(Drag { habit, by }) }
+            if dropped && by != 0 { app.run(.Reorder(moved(app.board.today.habits, habit, by)))? }
+        }
+
+        .OpenTab(tab) => { app.prefs.tab = tab; app.prefs.result = .None }
+        .Change(settings) => app.change(move settings)
+        .Pick(category, panel) => {
+            let at = category.index()
+            app.prefs.panels[at] = if app.prefs.panels[at] == .Some(panel) { .None } else { .Some(panel) }
+        }
+        .PickColor(category) => app.pick_color(category)
+        .TypeQuota(f, text) => app.type_quota(f, .Some(move text))
+        .SaveQuota(f) => app.save_quota(f)?
+        .ArchiveQuota(goal) => {
+            app.run(.ArchiveGoal(goal.goal.id))?
+            app.offer_undo("Archived ${lower(goal.goal.frequency.label())} focus quota.", .RestoreGoal(goal.goal.id))
+        }
+        .Data(action) => app.manage_data(action)
+
+        .ShowRange(days) => { app.range = days; app.insights = .Some(insights(app.at.date, days)?) }
+        .SeeReview(on) => app.see_review(on)?
+        .ShowMonth(month) => app.show_date(month)?
+        .SelectDate(day) => {
+            app.show_date(day)?
+            app.dialog = .Some(.HistoryDay)
+        }
+        .PanGraph(x) => app.history.pan = x
+        .ShowWeek(week) => app.history.review = .Some(review(week)?)
+        .DismissReview => app.dismiss_review()?
+
+        .Tick => app.tick()?
+        .Signalled => app.answer_signal(mut cmds)?
+        .Changed(info) => {
+            app.active = info.focused
+            app.tick()?
+        }
+        .Close => app.hidden = true
+        .Quit => cmds.quit()
+    }
+}
+
+fn toggle_in(mut open: Vec<str>, id: str) {
+    let others: Vec<str> = [each.clone() for each in open if each != id]
+    if others.len() == open.len() { others.push(id.clone()) }
+    open = move others
+}

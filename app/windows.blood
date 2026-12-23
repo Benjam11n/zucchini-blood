@@ -1,0 +1,117 @@
+namespace zucchini
+
+@derive(Copy, Eq)
+pub enum Pane { Main, Widget }
+
+/// Which windows are open and what wakes the app.
+pub fn declare(app: App, mut sh: ui.app.Shell<Pane, Msg>) {
+    let theme = if app.palette().dark { ui.tokens.Theme.Dark } else { ui.tokens.Theme.Light }
+    sh.window_with(.Main, "Zucchini", ui.app.WindowSpec {
+        kind: .Standard {
+            initial_size: ui.app.Size { w: 1080.0, h: 820.0 }
+            min: .Some(ui.app.Size { w: 720.0, h: 760.0 })
+            close: .Ask
+            visible: !app.hidden
+        }
+        theme
+    })
+    sh.on_close(.Close)
+    sh.on_change(|info| .Changed(info))
+    sh.window_with(.Widget, "Zucchini Focus Widget", ui.app.WindowSpec {
+        kind: .FloatingPanel { size: widget_size(app.focus.timer), origin: app.focus.place, visible: app.focus.widget }
+        theme
+    })
+    // Nothing closes the widget by itself, so this is Command+Q.
+    sh.on_close(.Quit)
+    sh.every("tick", std.time.millis(if app.lively() { 250 } else { 5000 }), .Tick)
+    if app.signals >= 0 { sh.fd(app.signals, .Signalled) }
+}
+
+const TITLEBAR: f32 = 28.0
+
+pub fn draw_pane(pane: Pane, app: App, mut v: ui.View<Msg>) {
+    if pane == .Widget { draw_widget(app, mut v); return }
+    // The content starts below the title bar, which macOS draws over the window.
+    v.key(.Hotkey { id: TOGGLE_KEY }, ui.Mods {}, .ToggleTimer)
+    v.key(.Hotkey { id: RESET_KEY }, ui.Mods {}, .ResetTimer)
+    v.col("window", ui.Box { h: .Fill }) { mut v =>
+        v.spacer("titlebar", .Fill, .Fixed { pt: TITLEBAR })
+        draw_app(app, mut v)
+    }
+}
+
+/// Gives the windows what they can only get once they are open.
+pub fn App.equip(mut app: App, mut runner: ui.app.Runner<Pane, Msg>) needs { Mac, ui.WindowHost } {
+    if app.art.images[0] == ui.ImageId.none() {
+        let _ = runner.with_window(.Main) { mut w => app.art = load_art(mut w, app.paths.images()) }
+        runner.invalidate(.Main)
+    }
+    if app.focus.place.is_none() {
+        let _ = runner.with_window(.Main) { mut w => app.focus.place = corner(w) }
+        Mac.show_titlebar("Zucchini")
+        Mac.round_window("Zucchini Focus Widget", WIDGET_HEIGHT / 2.0)
+    }
+    let _ = runner.with_window(.Main) { mut w =>
+        app.prefs.shortcuts.toggle.follow(mut w, TOGGLE_KEY, app.prefs.saved.toggle_shortcut)
+        app.prefs.shortcuts.reset.follow(mut w, RESET_KEY, app.prefs.saved.reset_shortcut)
+    }
+}
+
+/// The top right corner of the screen, for the widget.
+fn corner(w: ui.Window) -> Option<ui.app.Point> needs { ui.WindowHost } {
+    let .Some(screen) = w.window_display() else { return .None }
+    let free = std.simd.f32x4.to_array(screen.visible)
+    .Some(ui.app.Point { x: free[0] + free[2] - WIDGET_WIDTH - 12.0, y: free[1] + free[3] - WIDGET_HEIGHT - 12.0 })
+}
+
+const TOGGLE_KEY: u32 = 1
+const RESET_KEY: u32 = 2
+
+/// Asks the system for the shortcut in the settings. When another app has it, the last one stays.
+fn Hotkey.follow(mut key: Hotkey, mut w: ui.Window, id: u32, wanted: str) needs { ui.WindowHost } {
+    if key.wanted == wanted { return }
+    key.wanted = wanted.clone()
+    if !key.active.is_empty() { let _ = w.unregister_hotkey(id) }
+    if register(mut w, id, wanted) { key.active = wanted.clone() }
+    else if !register(mut w, id, key.active) { key.active = "" }
+}
+
+fn register(mut w: ui.Window, id: u32, text: str) -> bool needs { ui.WindowHost } {
+    let .Some(s) = parse_shortcut(text) else { return false }
+    w.register_hotkey(id, s.key.code(), ui.Mods { cmd: s.command, shift: s.shift, opt: s.option, ctrl: s.control })
+}
+
+/// What to say about a shortcut that does not work.
+pub fn Hotkey.problem(key: Hotkey) -> Option<str> {
+    if key.active == key.wanted { return .None }
+    let text = "This shortcut could not be registered. It may already be in use by another app."
+    .Some(if key.active.is_empty() { text } else { "$text Still active: ${key.active}." })
+}
+
+/// The codes macOS uses for the letters and digits, in the order "abc…z", "012…9".
+const LETTERS: [u32; 26] = [0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6]
+const DIGITS: [u32; 10] = [29, 18, 19, 20, 21, 23, 22, 26, 28, 25]
+/// F1 to F20. Later ones have no code on macOS.
+const FUNCTIONS: [u32; 20] = [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90]
+
+fn Key.code(key: Key) -> u32 {
+    match key {
+        .Char(c) => if c >= 97 { LETTERS[(c - 97).to_u64()] } else { DIGITS[(c - 48).to_u64()] }
+        .Function(n) => FUNCTIONS[std.num.min(n.to_u64(), 20) - 1]
+        .Backspace => 51
+        .Delete => 117
+        .Down => 125
+        .End => 119
+        .Enter => 36
+        .Escape => 53
+        .Home => 115
+        .Insert => 114
+        .Left => 123
+        .PageDown => 121
+        .PageUp => 116
+        .Right => 124
+        .Space => 49
+        .Tab => 48
+        .Up => 126
+    }
+}

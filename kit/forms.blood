@@ -35,14 +35,14 @@ pub fn switch<M>(mut v: ui.View<M>, key: str, label: str, on: bool, p: Palette, 
         pad: ui.Insets.all(1.0)
     })
     v.row(key, ui.Box { style, w: .Fixed { pt: 32.0 }, h: .Fixed { pt: 18.4 }, align: .Center }) { mut v =>
+        v.on_click(move msg)
+        v.describe_switch(on)
         v.spacer("before", .Fixed { pt: if on { 14.0 } else { 0.0 } }, .Fixed { pt: 1.0 })
         let thumb = if !p.dark { p.background } else if on { p.primary_text } else { p.foreground }
         let round = v.style(ui.Style { bg: .Some(ink(thumb)), radius: 8.0, animate: true })
         v.rect("thumb", ui.Box { style: round, w: .Fixed { pt: 16.0 }, h: .Fixed { pt: 16.0 } })
         v.decorative()
     }
-    v.on_click(move msg)
-    v.describe_switch(on)
 }
 
 /// A label and explanation with its control at the end, `side` points wide.
@@ -73,8 +73,8 @@ pub fn setting_row<M>(
 /// A button that needs a second click. `armed` says it had the first.
 pub fn confirm_button<M>(mut v: ui.View<M>, key: str, name: str, icon: Icon, armed: bool, p: Palette, move msg: M) {
     if armed {
-        button(mut v, key, "Confirm", Look { variant: .Destructive, size: .Small }, p, move msg)
-        v.describe(0, "Confirm: $name")
+        let look = Look { variant: .Destructive, size: .Small }
+        pressable(mut v, key, .Some("Confirm"), "Confirm: $name", look, p, move msg)
     } else {
         icon_button(mut v, key, name, Look { variant: .Destructive, size: .Small, icon: .Some(icon), glyph: .Some(14.0) }, p, move msg)
     }

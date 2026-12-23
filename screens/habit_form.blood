@@ -107,8 +107,8 @@ fn new_habit_form(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
             button(mut v, "add", "Add habit", look, p, .AddHabit)
         }
         habit_options(mut v, .None, form, w - 34.0, app.settings, p)
-        if !app.editor.added.is_empty() {
-            line(mut v, "added", "Added \"${app.editor.added}\".", SMALL.cut(.Medium), p.primary)
+        if app.editor.added is .Some((name, _)) {
+            line(mut v, "added", "Added \"$name\".", SMALL.cut(.Medium), p.primary)
         }
     }
 }
