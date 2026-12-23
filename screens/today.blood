@@ -1,0 +1,227 @@
+namespace zucchini
+
+/// The Today page: the last days, today's habits, what was carried over and the longer goals.
+pub fn draw_today(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    v.col("today", ui.Box { gap: 24.0 }) { mut v =>
+        day_strip(app, mut v, w, p)
+        if app.past is .Some(past) { past_day(app, past, mut v, w, p) } else { current_day(app, mut v, w, p) }
+    }
+}
+
+const STRIP_DAYS: u64 = 14
+
+/// The last days as rings, newest on the right.
+fn day_strip(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    let days: Vec<PastDay> = [d for d in app.board.recent if d.summary.date.days < app.at.date.days]
+    if days.is_empty() { return }
+    days.truncate(STRIP_DAYS)
+    days.reverse()
+    let style = v.style(ui.Style {
+        bg: .Some(ink(p.card))
+        border: .Some(ink(p.mix(p.foreground, 0.1)))
+        border_w: 1.0
+        radius: 14.0
+        pad: ui.Insets.xy(8.0, 0.0)
+        clip_children: true
+    })
+    let p = p.in_card()
+    v.row("days", ui.Box { style, h: .Fixed { pt: 112.0 }, align: .Center, justify: .End }) { mut v =>
+        let widths: Vec<f32> = [strip_width(mut v, d) for d in days]
+        let total = 16.0 * (days.len() - 1).to_f32()
+        for each in widths { total += each }
+        v.row("all", ui.Box { w: .Fixed { pt: total }, gap: 16.0, align: .Center }) { mut v =>
+            for i in 0..days.len() { strip_day(app, days[i], mut v, widths[i], p) }
+        }
+    }
+}
+
+const STRIP_BADGE: Type = Type { size: 9.28, line: 10.0, face: .Medium }
+
+fn strip_width(mut v: ui.View<Msg>, d: PastDay) -> f32 {
+    16.0 + std.num.max(v.measure_text(d.summary.verdict(false).label(), STRIP_BADGE.font()) + 14.0, 48.0)
+}
+
+fn strip_day(app: App, d: PastDay, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    let date = d.summary.date
+    let selected = match app.past { .Some(past) => past.day.summary.date == date, .None => false }
+    let ix = date.days.to_u64()
+    let alpha: f32 = if selected || v.hover_within(v.id_at("day", ix)) { 1.0 } else { 0.8 }
+    let style = v.style(ui.Style { pad: ui.Insets.xy(8.0, 4.0), radius: 14.0 })
+    v.col_at("day", ix, ui.Box { style, w: .Fixed { pt: w }, gap: 4.0, align: .Center }) { mut v =>
+        activity_rings(mut v, "rings", 48.0, d.rings, app.settings, p, alpha)
+        let color = if selected { p.foreground } else { p.mix(p.muted_text, alpha) }
+        line(mut v, "weekday", upper(date.label("%a")), Type { size: 10.4, line: 15.6, face: .BoldWidest }, color)
+        small_verdict_badge(mut v, "verdict", d.summary.verdict(false), selected, alpha, p)
+    }
+    v.on_click(.OpenDay(date))
+    v.describe(if selected { ui.SELECTED } else { 0 }, date.label("%A %e %B"))
+}
+
+fn current_day(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    let day = app.board.today
+    let off = day.status.is_some()
+    let daily: Vec<Routine> = [h.clone() for h in day.habits if h.frequency == .Daily && h.due(day.day)]
+    let paused: Vec<Routine> = [h.clone() for h in day.habits if h.paused]
+    let done = count(daily, |h| h.done())
+    let head = ListHead { title: "Today", icon: .ListChecks, done, total: daily.len(), action: .Some("Manage") }
+    list_card(mut v, "habits", head, w, p) { mut v =>
+        let p = p.in_card()
+        let w = w - CARD_PAD * 2.0
+        if daily.is_empty() && paused.is_empty() { no_habits(mut v, p) }
+        for c in categories() {
+            let rows: Vec<DailyRow> = [app.daily_row(h, off) for h in daily if h.category == c]
+            category_rows(mut v, c, rows, day.category_runs[c.index()], w, app.settings, p)
+        }
+        if !paused.is_empty() { paused_rows(mut v, paused, p) }
+    }
+    if !day.carried.is_empty() { carried_card(app, mut v, w, p) }
+    let longer: Vec<PeriodRow> = [app.period_row(h) for h in day.habits if h.frequency != .Daily && h.due(day.day)]
+    period_card(mut v, day.day, longer, app.board.goals, w, app.settings, p)
+}
+
+fn count<T>(items: [T], keep: |T| -> bool) -> u64 {
+    let n: u64 = 0
+    for item in items { if keep(item) { n += 1 } }
+    n
+}
+
+/// Whether to draw the keyboard cursor on a row.
+fn App.focused(app: App, row: Row) -> bool { !app.pointing && app.cursor is .Some(at) && at == row }
+
+fn App.daily_row(app: App, h: Routine, off: bool) -> DailyRow {
+    let run = Streak { current: h.streak(off), best: std.num.max(h.best, h.streak(off)), freezes: 0 }
+    DailyRow {
+        name: h.name.clone()
+        color: app.settings.style(h.category).color
+        done: h.done()
+        streak: if run.current > 0 { .Some(run) } else { .None }
+        disabled: off
+        focused: app.focused(.Habit(h.id))
+        press: .Some(.Do(.ToggleHabit(h.id)))
+    }
+}
+
+fn App.period_row(app: App, h: Routine) -> PeriodRow {
+    PeriodRow {
+        habit: h.id
+        name: h.name.clone()
+        category: h.category
+        frequency: h.frequency
+        count: h.count.to_u64()
+        target: h.target.to_u64()
+        focused: app.focused(.Habit(h.id))
+        editable: true
+    }
+}
+
+fn carried_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    let carried = app.board.today.carried
+    let head = ListHead {
+        title: "Carried over"
+        icon: .CalendarPlus
+        note: "Due today from yesterday."
+        done: count(carried, |k| k.done)
+        total: carried.len()
+    }
+    list_card(mut v, "carried", head, w, p) { mut v =>
+        for c in categories() {
+            let rows: Vec<DailyRow> = [DailyRow {
+                name: k.name.clone()
+                color: app.settings.style(c).color
+                done: k.done
+                focused: app.focused(.Carry { habit: k.id, source: k.source })
+                press: .Some(.Do(.ToggleCarry { habit: k.id, source: k.source }))
+            } for k in carried if k.category == c]
+            category_rows(mut v, c, rows, 0, w - CARD_PAD * 2.0, app.settings, p.in_card())
+        }
+    }
+}
+
+/// The weekly and monthly habits and focus goals of the periods that contain `day`.
+fn period_card(
+    mut v: ui.View<Msg>,
+    day: Date,
+    rows: [PeriodRow],
+    goals: [GoalProgress],
+    w: f32,
+    s: Settings,
+    p: Palette,
+) {
+    let total = rows.len() + goals.len()
+    if total == 0 { return }
+    let share: f32 = 0.0
+    for r in rows { share += std.num.min(r.count.to_f32() / r.target.to_f32(), 1.0) }
+    for g in goals { share += std.num.min(g.minutes.to_f32() / g.goal.target.to_f32(), 1.0) }
+    let done = count(rows, |r| r.count >= r.target) + count(goals, |g| g.done())
+    let head = ListHead { title: "Beyond Today", icon: .CalendarRange, done, total, share: .Some(share / total.to_f32()) }
+    list_card(mut v, "periods", head, w, p) { mut v =>
+        period_rows(mut v, .Weekly, day, rows, goals, w - CARD_PAD * 2.0, s, p.in_card())
+        period_rows(mut v, .Monthly, day, rows, goals, w - CARD_PAD * 2.0, s, p.in_card())
+    }
+}
+
+fn period_rows(
+    mut v: ui.View<Msg>,
+    f: Frequency,
+    day: Date,
+    rows: [PeriodRow],
+    goals: [GoalProgress],
+    w: f32,
+    s: Settings,
+    p: Palette,
+) {
+    if !repeats(rows, goals, f) { return }
+    v.col(f.name(), ui.Box { gap: 10.0 }) { mut v =>
+        v.row("head", ui.Box { justify: .SpaceBetween, align: .Center }) { mut v =>
+            line(mut v, "title", if f == .Weekly { "This Week" } else { "This Month" }, BODY.cut(.Medium), p.text)
+            line(mut v, "end", "Resets ${short_day(period(f, day).end)}", SMALL, p.muted_text)
+        }
+        v.col("rows", ui.Box { gap: 4.0 }) { mut v =>
+            for g in goals { if g.goal.frequency == f { focus_goal_row(mut v, "goal${g.goal.id}", g, p) } }
+            for r in rows { if r.frequency == f { r.draw(mut v, "habit${r.habit}", w, s, p) } }
+        }
+    }
+}
+
+fn repeats(rows: [PeriodRow], goals: [GoalProgress], f: Frequency) -> bool {
+    count(rows, |r| r.frequency == f) + count(goals, |g| g.goal.frequency == f) > 0
+}
+
+/// "Tue 22 Dec"
+fn short_day(d: Date) -> str { "${d.label("%a")} ${d.day()} ${d.label("%b")}" }
+
+fn past_day(app: App, past: DayDetail, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    let day = past.day.summary.date
+    v.col("past", ui.Box { gap: 16.0 }) { mut v =>
+        v.row("head", ui.Box { justify: .SpaceBetween, align: .Center }) { mut v =>
+            verdict_badge(mut v, "verdict", past.day.summary.verdict(false), p)
+            let look = Look { variant: .Ghost, size: .Small, icon: .Some(.ArrowRight), trailing: true }
+            button(mut v, "today", "Today", look, p, .CloseDay)
+        }
+        let daily: Vec<DailyRow> = []
+        let categories_of: Vec<Category> = []
+        for m in past.habits {
+            if m.frequency != .Daily { continue }
+            daily.push(DailyRow { name: m.name.clone(), color: app.settings.style(m.category).color, done: m.done() })
+            categories_of.push(m.category)
+        }
+        let done = count(daily, |r| r.done)
+        let head = ListHead { title: short_day(day), icon: .ListChecks, done, total: daily.len() }
+        list_card(mut v, "habits", head, w, p) { mut v =>
+            let p = p.in_card()
+            if daily.is_empty() { empty_box(mut v, "No daily habits were tracked on this day.", p) { mut _v => } }
+            for c in categories() {
+                let rows: Vec<DailyRow> = []
+                for i in 0..daily.len() {
+                    let r = daily[i]
+                    if categories_of[i] == c { rows.push(DailyRow { name: r.name.clone(), color: r.color, done: r.done }) }
+                }
+                category_rows(mut v, c, rows, 0, w - CARD_PAD * 2.0, app.settings, p)
+            }
+        }
+        let longer: Vec<PeriodRow> = [PeriodRow {
+            habit: m.habit, name: m.name.clone(), category: m.category, frequency: m.frequency, count: m.count, target: m.target
+        } for m in past.habits if m.frequency != .Daily]
+        period_card(mut v, day, longer, past.goals, w, app.settings, p)
+    }
+}

@@ -1,0 +1,87 @@
+namespace zucchini
+
+/// The cuts of the app's typeface. Letter spacing is part of each cut, because Blood lays out text
+/// without it. `Figures` have digits of one width.
+@derive(Copy, Eq)
+pub enum Face {
+    Regular
+    RegularFigures
+    RegularWide
+    Medium
+    MediumTight
+    MediumWide
+    MediumWider
+    MediumWidest
+    MediumFigures
+    Bold
+    BoldTight
+    BoldTighter
+    BoldWide
+    BoldWider
+    BoldWidest
+    /// For large text: tight, with thinner strokes.
+    BoldDisplay
+    /// Digits for the large numbers, tight and of one width.
+    BoldMetric
+    /// Digits for the focus timer.
+    BoldTimer
+    Icons
+}
+
+fn faces() -> [(Face, str); 19] {
+    [
+        (Face.Regular, "satoshi-400-normal"),
+        (Face.RegularFigures, "satoshi-400-figures"),
+        (Face.RegularWide, "satoshi-400-wide"),
+        (Face.Medium, "satoshi-500-normal"),
+        (Face.MediumTight, "satoshi-500-tight"),
+        (Face.MediumWide, "satoshi-500-wide"),
+        (Face.MediumWider, "satoshi-500-wider"),
+        (Face.MediumWidest, "satoshi-500-widest"),
+        (Face.MediumFigures, "satoshi-500-figures"),
+        (Face.Bold, "satoshi-700-normal"),
+        (Face.BoldTight, "satoshi-700-tight"),
+        (Face.BoldTighter, "satoshi-700-tighter"),
+        (Face.BoldWide, "satoshi-700-wide"),
+        (Face.BoldWider, "satoshi-700-wider"),
+        (Face.BoldWidest, "satoshi-700-widest"),
+        (Face.BoldDisplay, "satoshi-700-display"),
+        (Face.BoldMetric, "satoshi-700-metric"),
+        (Face.BoldTimer, "satoshi-700-timer"),
+        (Face.Icons, "icons"),
+    ]
+}
+
+pub fn Face.slot(face: Face) -> u8 {
+    let slot: u8 = ui.FACE_USER
+    for (each, _) in faces() {
+        if each == face { break }
+        slot += 1
+    }
+    slot
+}
+
+/// Registers every face from the font folder with the windows of `runner`.
+pub fn load_fonts<Id, M>(mut runner: ui.app.Runner<Id, M>, folder: str) needs { ui.WindowHost } {
+    for (face, file) in faces() { runner.font(face.slot(), "$folder/$file.ttf") }
+}
+
+/// The size, line height and cut of some text, in points.
+@derive(Copy, Eq)
+pub struct Type {
+    size: f32
+    line: f32
+    face: Face = .Regular
+}
+
+pub const TINY: Type = Type { size: 10.88, line: 15.54 }
+pub const SMALL: Type = Type { size: 12.0, line: 16.0 }
+pub const BODY: Type = Type { size: 14.0, line: 20.0 }
+pub const LARGE: Type = Type { size: 16.0, line: 24.0 }
+
+/// The same size of text in another cut.
+pub fn Type.cut(t: Type, face: Face) -> Type { Type { face, ..t } }
+
+pub fn Type.font(t: Type) -> ui.Font { ui.Font { size_pt: t.size, face: t.face.slot(), explicit_face: true } }
+
+pub fn Type.style(t: Type, color: u32) -> ui.Style { ui.Style { color: .Some(ink(color)), font: t.font() } }

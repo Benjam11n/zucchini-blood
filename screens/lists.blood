@@ -1,0 +1,111 @@
+namespace zucchini
+
+/// The top of a card with a list to complete.
+struct ListHead {
+    title: str
+    icon: Icon
+    note: str = ""
+    done: u64
+    total: u64
+    /// Replaces the share of finished items in the bar.
+    share: Option<f32> = .None
+    /// The button that opens the habit manager.
+    action: Option<str> = .None
+}
+
+@inline
+fn list_card(mut v: ui.View<Msg>, key: str, head: ListHead, w: f32, p: Palette, body: |mut ui.View<Msg>| -> ()) {
+    let shape = card(mut v, p, 0.0)
+    let p = p.in_card()
+    v.col(key, shape) { mut v =>
+        v.row("head", ui.Box { justify: .SpaceBetween, align: .Start, gap: 12.0 }) { mut v =>
+            v.col("titles", ui.Box { gap: 4.0 }) { mut v =>
+                v.row("title", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                    glyph(mut v, "icon", head.icon, 20.0, p.primary)
+                    line_in(mut v, "text", head.title, .Fill, CARD_TITLE, p.text)
+                }
+                if !head.note.is_empty() { line(mut v, "note", head.note, BODY, p.muted_text) }
+            }
+            v.col("side", ui.Box { w: .Hug, gap: 8.0, align: .End }) { mut v =>
+                if head.action is .Some(label) {
+                    let look = Look { variant: .Outline, size: .Small, icon: .Some(.Settings2) }
+                    button(mut v, "action", label, look, p, .Manage)
+                }
+                if head.total > 0 { line(mut v, "count", "${head.done}/${head.total}", SMALL.cut(.RegularFigures), p.muted_text) }
+            }
+        }
+        if head.total > 0 {
+            v.spacer("above-bar", .Fill, .Fixed { pt: 12.0 })
+            bar(mut v, "bar", w - CARD_PAD * 2.0, 4.0, head.share ?? (head.done.to_f32() / head.total.to_f32()), p.primary, p.muted)
+        }
+        v.spacer("below-head", .Fill, .Fixed { pt: 36.0 })
+        v.col("body", ui.Box { gap: 24.0 }) { mut v => body(mut v) }
+    }
+}
+
+/// The heading over the habits of one category, with `side` at its end.
+fn group_head(mut v: ui.View<Msg>, icon: Icon, label: str, streak: u64, side: str, color: u32, accent: u32, p: Palette) {
+    v.row("head", ui.Box { h: .Fixed { pt: 20.0 }, gap: 8.0, align: .Center, pad: ui.Insets { left: 2.0, top: 0.0, right: 2.0, bottom: 4.0, specified: true } }) { mut v =>
+        glyph(mut v, "icon", icon, 12.0, p.mix(accent, 0.6))
+        line(mut v, "label", upper(label), TINY.cut(.RegularWide), accent)
+        if streak > 0 {
+            let fill = p.mix(color, 24.0 / 255.0)
+            let style = v.style(ui.Style { bg: .Some(ink(fill)), radius: 8.0, pad: ui.Insets.xy(4.0, 0.0) })
+            v.row("streak", ui.Box { style, w: .Hug, h: .Fixed { pt: 16.0 }, gap: 4.0, align: .Center }) { mut v =>
+                glyph(mut v, "flame", .Flame, 10.0, accent)
+                line(mut v, "days", "${streak}d", TINY.cut(.RegularFigures), accent)
+            }
+        }
+        push_apart(mut v, "space")
+        line(mut v, "side", side, TINY.cut(.RegularFigures), p.mix(p.muted_text, 0.6))
+    }
+}
+
+fn category_rows(mut v: ui.View<Msg>, c: Category, rows: [DailyRow], streak: u64, w: f32, s: Settings, p: Palette) {
+    if rows.is_empty() { return }
+    let look = s.style(c)
+    v.col(c.name(), ui.Box { gap: 4.0 }) { mut v =>
+        let side = "${count(rows, |r| r.done)}/${rows.len()}"
+        group_head(mut v, look.icon, look.label, streak, side, look.color, readable(look.color), p)
+        v.col("rows", ui.Box { gap: 1.0 }) { mut v =>
+            for i in 0..rows.len() { rows[i].draw(mut v, "row$i", w, p) }
+        }
+    }
+}
+
+fn paused_rows(mut v: ui.View<Msg>, habits: [Routine], p: Palette) {
+    v.col("paused", ui.Box { gap: 4.0 }) { mut v =>
+        v.row("head", ui.Box { h: .Fixed { pt: 20.0 }, gap: 8.0, align: .Center, pad: ui.Insets { left: 2.0, top: 0.0, right: 2.0, bottom: 4.0, specified: true } }) { mut v =>
+            glyph(mut v, "icon", .Pause, 12.0, p.muted_text)
+            line(mut v, "label", "PAUSED", TINY.cut(.RegularWide), p.muted_text)
+            line(mut v, "note", "Do not count as missed", TINY, p.mix(p.muted_text, 0.7))
+            push_apart(mut v, "space")
+            line(mut v, "count", "${habits.len()}", TINY.cut(.RegularFigures), p.mix(p.muted_text, 0.7))
+        }
+        for h in habits {
+            let row = p.on(p.mix(p.muted, 0.25))
+            let style = v.style(ui.Style { bg: .Some(ink(row.surface)), radius: 16.0, pad: ui.Insets.xy(12.0, 10.0) })
+            v.row("habit${h.id}", ui.Box { style, gap: 12.0, align: .Center }) { mut v =>
+                line_in(mut v, "name", h.name, .Fill, BODY, p.muted_text)
+                let look = Look { variant: .Outline, size: .Small, icon: .Some(.Play), color: .Some(p.muted_text) }
+                button(mut v, "resume", "Resume", look, row, .Do(.Resume(h.id)))
+            }
+        }
+    }
+}
+
+/// A dashed box in place of an empty list.
+@inline
+fn empty_box(mut v: ui.View<Msg>, text: str, p: Palette, action: |mut ui.View<Msg>| -> ()) {
+    let style = v.style(ui.Style { border: .Some(ink(p.border)), border_w: 1.0, radius: 14.0, pad: ui.Insets.xy(16.0, 40.0) })
+    v.col("empty", ui.Box { style, gap: 16.0, align: .Center }) { mut v =>
+        line_in(mut v, "text", text, .Fill, BODY, p.muted_text, .Center)
+        action(mut v)
+    }
+}
+
+fn no_habits(mut v: ui.View<Msg>, p: Palette) {
+    empty_box(mut v, "No daily habits yet. Create one to start building momentum.", p) { mut v =>
+        button(mut v, "create", "Create your first habit", Look { variant: .Outline, size: .Small, icon: .Some(.Plus) }, p, .Manage)
+    }
+}

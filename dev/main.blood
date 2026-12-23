@@ -1,13 +1,19 @@
 namespace zucchini_dev
 
+/// replay DATABASE SCRIPT        runs commands and prints what the app would show
+/// shoot DATABASE FOLDER [light] saves an image of every page
 fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
     fails { sql.Error, std.sys.IoError, std.Malformed } {
     let args = std.os.args()
-    if args.len() != 2 { return 2 }
-    let database = args[0].clone()
-    provide { zucchini.SQLite, zucchini.Database(database, .Edit) } {
+    if args.len() < 3 { return 2 }
+    let database = args[1].clone()
+    provide { zucchini.SQLite, zucchini.Mac, zucchini.Database(database, .Edit), ui.WindowHost } {
         zucchini.migrate("migrations")?
-        replay(std.sys.Fs.read_text(args[1])?)?
+        match args[0] {
+            "replay" => replay(std.sys.Fs.read_text(args[2])?)?
+            "shoot" => shoot_pages(args[2], !args.contains("light"))?
+            _ => return 2
+        }
     }
     0
 }

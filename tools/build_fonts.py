@@ -2,6 +2,8 @@
 
 The UI toolkit has no letter-spacing and no SVG, so tracking is baked into the
 advances of each Satoshi cut and every icon becomes one glyph of an icon face.
+Electron draws text with the macOS font smoothing, which thickens it, and Blood
+does not, so the strokes of each cut are thickened by about the same amount.
 
 Usage: node lucide_svgs.mjs <apps/desktop> > svgs.json
        python build_fonts.py <apps/desktop> svgs.json
@@ -9,6 +11,7 @@ Needs: fonttools brotli shapely svgpathtools
 """
 
 import json
+import math
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -16,6 +19,7 @@ from pathlib import Path
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
+from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
 from shapely import LineString, unary_union
 from shapely.geometry.polygon import orient
 from svgpathtools import Line, parse_path
@@ -35,13 +39,18 @@ CUTS = {
     "figures": -0.01,
     "metric": -0.035,
     "timer": -0.04,
+    "display": -0.035,
 }
 TABULAR = {"figures", "metric", "timer"}
+# em added to the width of strokes. Smoothing adds a fixed width, so less for the large cuts.
+THICKEN = {"metric": 0.01, "timer": 0.01, "display": 0.01}
+THICKEN_TEXT = 0.021
 FACES = [
     (400, "normal"), (500, "normal"), (700, "normal"),
     (500, "tight"), (700, "tight"), (700, "tighter"),
-    (500, "wide"), (700, "wide"), (500, "wider"), (700, "wider"), (500, "widest"), (700, "widest"),
+    (400, "wide"), (500, "wide"), (700, "wide"), (500, "wider"), (700, "wider"), (500, "widest"), (700, "widest"),
     (400, "figures"), (500, "figures"), (700, "metric"), (700, "timer"),
+    (700, "display"),
 ]
 UNITS = 2400
 FIRST_ICON = 0xE000
@@ -61,10 +70,49 @@ def use_tabular_digits(font: TTFont) -> None:
                 table.cmap[digit] = swaps.get(table.cmap[digit], table.cmap[digit])
 
 
+def unit(a, b):
+    x, y = b[0] - a[0], b[1] - a[1]
+    length = math.hypot(x, y)
+    return (x / length, y / length, length) if length else None
+
+
+def thicken_contour(points: list, by: float) -> list:
+    """Moves each point outwards by `by`, along the line that halves its corner."""
+    count, moved = len(points), []
+    for i, point in enumerate(points):
+        before = next((u for k in range(1, count) if (u := unit(points[i - k], point))), None)
+        after = next((u for k in range(1, count) if (u := unit(point, points[(i + k) % count]))), None)
+        if not before or not after:
+            return points
+        turn = 1 + before[0] * after[0] + before[1] * after[1]
+        if turn < 0.0625:
+            moved.append(point)
+            continue
+        dx, dy = -(before[1] + after[1]) / turn, (before[0] + after[0]) / turn
+        moved.append((round(point[0] + dx * by), round(point[1] + dy * by)))
+    return moved
+
+
+def thicken(font: TTFont, em: float) -> None:
+    by = em * font["head"].unitsPerEm / 2
+    glyf = font["glyf"]
+    for name in font.getGlyphOrder():
+        glyph = glyf[name]
+        if glyph.numberOfContours <= 0:
+            continue
+        start, points = 0, list(glyph.coordinates)
+        for end in glyph.endPtsOfContours:
+            points[start:end + 1] = thicken_contour(points[start:end + 1], by)
+            start = end + 1
+        glyph.coordinates = GlyphCoordinates(points)
+        glyph.recalcBounds(glyf)
+
+
 def text_face(source: Path, weight: int, cut: str) -> None:
     font = TTFont(source)
     if cut in TABULAR:
         use_tabular_digits(font)
+    thicken(font, THICKEN.get(cut, THICKEN_TEXT))
     extra = round(CUTS[cut] * font["head"].unitsPerEm)
     metrics = font["hmtx"].metrics
     for glyph, (advance, bearing) in metrics.items():

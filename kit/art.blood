@@ -1,0 +1,66 @@
+namespace zucchini
+
+/// The pictures the app draws.
+@derive(Copy, Eq)
+pub enum Picture { Logo, Celebrate, Determined, Flame, Freeze, Sad, Habits, Streaks, Focus, Reminders }
+
+fn pictures() -> [Picture; 10] {
+    [.Logo, .Celebrate, .Determined, .Flame, .Freeze, .Sad, .Habits, .Streaks, .Focus, .Reminders]
+}
+
+pub fn Picture.file(picture: Picture) -> str {
+    match picture {
+        .Logo => "mascot-icon.jpeg"
+        .Celebrate => "mascot-celebrate.png"
+        .Determined => "mascot-determined.png"
+        .Flame => "mascot-flame.png"
+        .Freeze => "mascot-freeze.png"
+        .Sad => "mascot-sad.png"
+        .Habits => "feature-habits.webp"
+        .Streaks => "feature-streaks.webp"
+        .Focus => "feature-focus.webp"
+        .Reminders => "feature-reminders.webp"
+    }
+}
+
+/// The largest size it is drawn at, in points. All of them are square.
+fn Picture.size(picture: Picture) -> f32 {
+    match picture {
+        .Logo => 48.0
+        .Celebrate => 128.0
+        .Habits | .Streaks | .Focus | .Reminders => 410.0
+        _ => 64.0
+    }
+}
+
+/// The pictures as the renderer of one window knows them.
+@derive(Copy)
+pub struct Art { images: [ui.ImageId; 10] = [ui.ImageId.none(); 10] }
+
+pub fn load_art(mut w: ui.Window, folder: str) -> Art needs { Mac, ui.WindowHost } {
+    let art = Art {}
+    for picture in pictures() {
+        let side = (picture.size() * 2.0).to_u64()
+        let pixels = Vec.filled(side * side * 4, 0u8)
+        let path = "$folder/${picture.file()}"
+        if Mac.image(path, side.to_i32(), mut pixels.items.slice_mut(0, side * side * 4)) == 1 {
+            art.images[picture.slot()] = w.upload_image(pixels, side, side)
+        }
+    }
+    art
+}
+
+fn Picture.slot(picture: Picture) -> u64 {
+    let all = pictures()
+    for i in 0..all.len() { if all[i] == picture { return i } }
+    0
+}
+
+pub fn draw_picture<M>(mut v: ui.View<M>, key: str, picture: Picture, size: f32, radius: f32, art: Art) {
+    let style = v.style(ui.Style { radius, clip_children: true })
+    let side: ui.Sizing = .Fixed { pt: size }
+    v.stack(key, ui.Box { style, w: side, h: side }) { mut v =>
+        v.image("picture", ui.Size { w: size, h: size }, art.images[picture.slot()])
+        v.decorative()
+    }
+}

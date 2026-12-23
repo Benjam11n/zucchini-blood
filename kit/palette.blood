@@ -1,0 +1,128 @@
+namespace zucchini
+
+/// The colors of one theme, as 0xRRGGBB. The app is drawn on opaque surfaces, so a color with an
+/// alpha in the design is mixed with the surface under it by `over`.
+@derive(Copy, Eq)
+pub struct Palette {
+    dark: bool
+    background: u32
+    foreground: u32
+    card: u32
+    card_text: u32
+    primary: u32
+    primary_text: u32
+    secondary: u32
+    secondary_text: u32
+    muted: u32
+    muted_text: u32
+    accent: u32
+    destructive: u32
+    border: u32
+    input: u32
+    chart: u32
+    track: u32
+    /// What is being drawn on, and the color of plain text there.
+    surface: u32
+    text: u32
+}
+
+pub const LIGHT: Palette = Palette {
+    dark: false
+    background: 0xF0F4F2
+    foreground: 0x1F2E24
+    card: 0xE8EEEA
+    card_text: 0x141F18
+    primary: 0x367D50
+    primary_text: 0xF9FAFA
+    secondary: 0xA17045
+    secondary_text: 0xFAFAF9
+    muted: 0xDDE3E0
+    muted_text: 0x4C6756
+    accent: 0xD5DDD8
+    destructive: 0xA14545
+    border: 0xC7D1CB
+    input: 0xE3E8E5
+    chart: 0x5C8A6D
+    track: 0xE6E9E8
+    surface: 0xF0F4F2
+    text: 0x1F2E24
+}
+
+pub const DARK: Palette = Palette {
+    dark: true
+    background: 0x090C0A
+    foreground: 0xA9D6B9
+    card: 0x0D120F
+    card_text: 0xCBE6D5
+    primary: 0x45A166
+    primary_text: 0x0B0F0C
+    secondary: 0xAC6F39
+    secondary_text: 0x0F0D0B
+    muted: 0x1C221E
+    muted_text: 0x75A386
+    accent: 0x222A25
+    destructive: 0xAC3939
+    border: 0x202C25
+    input: 0x161D18
+    chart: 0x6AAF83
+    track: 0x1F2122
+    surface: 0x090C0A
+    text: 0xA9D6B9
+}
+
+pub fn palette(dark: bool) -> Palette { if dark { DARK } else { LIGHT } }
+
+/// The palette for drawing inside a card.
+pub fn Palette.in_card(p: Palette) -> Palette { Palette { surface: p.card, text: p.card_text, ..p } }
+
+pub fn Palette.on(p: Palette, surface: u32) -> Palette { Palette { surface, ..p } }
+
+/// `color` at `alpha` on what is being drawn on.
+pub fn Palette.mix(p: Palette, color: u32, alpha: f32) -> u32 { over(p.surface, color, alpha) }
+
+/// One color in the light theme and another in the dark one.
+pub fn Palette.pick(p: Palette, light: u32, dark: u32) -> u32 { if p.dark { dark } else { light } }
+
+/// The same for a factor.
+pub fn Palette.pick_f(p: Palette, light: f32, dark: f32) -> f32 { if p.dark { dark } else { light } }
+
+pub const WHITE: u32 = 0xFFFFFF
+
+/// Mixes two colors channel by channel: `by(under, over)` gives each new channel.
+fn mix(under: u32, over: u32, by: |f32, f32| -> f32) -> u32 {
+    let rgb: u32 = 0
+    for at in [16u32, 8, 0] {
+        let level = by(((under >> at) & 255).to_f32(), ((over >> at) & 255).to_f32())
+        rgb |= std.num.clamp(level.round(), 0.0, 255.0).to_u32() << at
+    }
+    rgb
+}
+
+/// `color` at `alpha` on an opaque surface, blended in sRGB as browsers do.
+pub fn over(surface: u32, color: u32, alpha: f32) -> u32 {
+    mix(surface, color, |under, top| under + (top - under) * alpha)
+}
+
+/// The CSS brightness filter.
+pub fn bright(color: u32, factor: f32) -> u32 { mix(color, color, |level, _| level * factor) }
+
+pub fn luminance(color: u32) -> f32 {
+    let r = ((color >> 16) & 255).to_f32()
+    let g = ((color >> 8) & 255).to_f32()
+    let b = (color & 255).to_f32()
+    r * 0.299 + g * 0.587 + b * 0.114
+}
+
+/// Light colors are too faint for text, so text in a category's color gets a darker shade.
+pub fn readable(color: u32) -> u32 { if luminance(color) >= 145.0 { bright(color, 0.45) } else { color } }
+
+/// Text on top of a category's color.
+pub fn text_on(color: u32) -> u32 { if luminance(color) >= 160.0 { 0x102000 } else { WHITE } }
+
+pub fn ink(color: u32) -> ui.Color { ui.Color.from_rgb(color, 1.0) }
+
+test "colors mix like CSS" {
+    assert over(0x000000, 0xFFFFFF, 0.5) == 0x808080
+    assert over(0x0D120F, 0x75A386, 1.0) == 0x75A386
+    assert bright(0x80FF10, 2.0) == 0xFFFF20
+}

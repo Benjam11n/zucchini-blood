@@ -1,0 +1,49 @@
+namespace zucchini
+
+/// A row of the Today page that the keyboard can reach.
+@derive(Copy, Eq)
+pub enum Row { Habit(i64), Carry { habit: i64, source: Date } }
+
+/// The rows from top to bottom. A day off has no daily habits to do.
+pub fn Board.rows(b: Board) -> Vec<Row> {
+    let rows: Vec<Row> = []
+    let day = b.today
+    if day.status.is_none() {
+        for c in categories() {
+            for h in day.habits { if h.frequency == .Daily && h.category == c && h.due(day.day) { rows.push(.Habit(h.id)) } }
+        }
+    }
+    for c in categories() {
+        for k in day.carried { if k.category == c { rows.push(.Carry { habit: k.id, source: k.source }) } }
+    }
+    for f in [Frequency.Weekly, .Monthly] {
+        for h in day.habits { if h.frequency == f && h.due(day.day) { rows.push(.Habit(h.id)) } }
+    }
+    rows
+}
+
+pub fn Board.habit(b: Board, id: i64) -> Option<Routine> {
+    b.today.habits.find_index(|h| h.id == id).map({ move i => b.today.habits[i].clone() })
+}
+
+fn Board.row_done(b: Board, row: Row) -> bool {
+    match row {
+        .Habit(id) => match b.habit(id) { .Some(h) => h.done(), .None => false }
+        .Carry { habit, source } => {
+            for k in b.today.carried { if k.id == habit && k.source == source { return k.done } }
+            false
+        }
+    }
+}
+
+/// The next row after the cursor, around the ends, or the next unfinished one.
+pub fn Board.step(b: Board, cursor: Option<Row>, back: bool, unfinished: bool) -> Option<Row> {
+    let rows = b.rows()
+    let n = rows.len()
+    let at: u64 = match cursor { .Some(row) => rows.find_index(|r| r == row) ?? 0, .None => 0 }
+    for step in 1..n + 1 {
+        let row = rows[(if back { at + n - step } else { at + step }) % n]
+        if !unfinished || !b.row_done(row) { return .Some(row) }
+    }
+    .None
+}

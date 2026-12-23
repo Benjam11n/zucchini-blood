@@ -1,0 +1,52 @@
+namespace zucchini
+
+/// The keys that work on the row under the pointer or the cursor.
+fn draw_key_hint(app: App, mut v: ui.View<Msg>, p: Palette) {
+    let .Some(row) = app.hint_row() else { return }
+    let periodic = match row { .Habit(id) => app.board.habit(id) is .Some(h) && h.frequency != .Daily, .Carry { .. } => false }
+    let fill = p.mix(p.card, 0.92)
+    let style = v.style(ui.Style {
+        bg: .Some(ink(fill))
+        border: .Some(ink(p.mix(p.border, 0.7)))
+        border_w: 1.0
+        radius: 14.0
+        pad: ui.Insets.xy(10.0, 6.0)
+        overlay: true
+        blocks_input: false
+        fade_enter: true
+        enter_dy: 6.0
+    })
+    let edge = 20.0 - p.drop()
+    let pad = ui.Insets { left: 20.0, top: 20.0, right: edge, bottom: edge, specified: true }
+    v.col("hint", ui.Box { h: .Fill, pad, align: .End, justify: .End }) { mut v =>
+        raised(mut v, "raised", 14.0, true, p) { mut v =>
+            v.row("keys", ui.Box { style, w: .Hug, gap: 8.0, align: .Center }) { mut v =>
+                let p = p.on(fill)
+                hint_key(mut v, ["↑", "↓"], "move", p)
+                if periodic {
+                    hint_key(mut v, ["→"], "add", p)
+                    hint_key(mut v, ["←"], "subtract", p)
+                } else {
+                    hint_key(mut v, ["Space"], "complete", p)
+                }
+                hint_key(mut v, ["N"], "next", p)
+            }
+        }
+    }
+}
+
+fn hint_key(mut v: ui.View<Msg>, keys: [str], label: str, p: Palette) {
+    v.row(label, ui.Box { w: .Hug, gap: 6.0, align: .Center }) { mut v =>
+        v.row("keys", ui.Box { w: .Hug, gap: 4.0 }) { mut v =>
+            for key in keys {
+                let t = Type { size: 9.92, line: 16.0, face: .Medium }
+                let w = std.num.max(v.measure_text(key, t.font()) + 8.0, 16.0)
+                let style = v.style(ui.Style { bg: .Some(ink(p.mix(p.muted, 0.8))), radius: 8.0 })
+                v.row(key, ui.Box { style, w: .Fixed { pt: w }, h: .Fixed { pt: 16.0 }, justify: .Center }) { mut v =>
+                    line(mut v, "key", key, t, p.muted_text)
+                }
+            }
+        }
+        line(mut v, "label", label, Type { size: 10.88, line: 16.0 }, p.muted_text)
+    }
+}

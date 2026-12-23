@@ -1,0 +1,77 @@
+namespace zucchini
+
+@derive(Copy, Eq)
+pub enum Page { Today, Focus, WindDown, Insights, History, Settings }
+
+pub fn pages() -> [Page; 6] { [.Today, .Focus, .WindDown, .Insights, .History, .Settings] }
+
+pub fn Page.label(page: Page) -> str {
+    match page {
+        .Today => "Today"
+        .Focus => "Focus"
+        .WindDown => "Wind Down"
+        .Insights => "Insights"
+        .History => "History"
+        .Settings => "Settings"
+    }
+}
+
+pub fn Page.icon(page: Page) -> Icon {
+    match page {
+        .Today => .CalendarDays
+        .Focus => .Timer
+        .WindDown => .MoonStar
+        .Insights => .Brain
+        .History => .BarChart3
+        .Settings => .Settings2
+    }
+}
+
+/// Everything the database knows about today, read after each change.
+pub struct Board {
+    today: Checklist
+    goals: Vec<GoalProgress>
+    steps: Vec<Step>
+    /// Today and the settled days of the last month, newest first.
+    recent: Vec<PastDay>
+}
+
+const RECENT_DAYS: i64 = 32
+
+pub fn board(day: Date) -> Board needs { sql.Db } fails { sql.Error } {
+    let today = checklist(day)?
+    let recent = past_days(Period { start: day.plus(-RECENT_DAYS), end: day }, today)?
+    Board { goals: progress_on(goals()?, day)?, steps: steps(day)?, recent: move recent, today: move today }
+}
+
+pub struct App {
+    at: Moment
+    settings: Settings
+    board: Board
+    page: Page = .Today
+    /// The past day opened from the days at the top of Today.
+    past: Option<DayDetail> = .None
+    /// The row of Today that the arrow keys start from.
+    cursor: Option<Row> = .None
+    /// Whether the cursor shows, which it does until the pointer is used.
+    pointing: bool = false
+    hovered: Option<Row> = .None
+    day_menu: bool = false
+    art: Art = Art {}
+}
+
+pub enum Msg {
+    Open(Page)
+    Do(Command)
+    OpenDay(Date)
+    CloseDay
+    DayMenu(bool)
+    Move { back: bool, unfinished: bool }
+    Act
+    Subtract
+    Manage
+    ShowFeatures
+}
+
+/// The row whose keys are explained: the one under the pointer, or else the cursor.
+pub fn App.hint_row(app: App) -> Option<Row> { if app.hovered.is_some() { app.hovered } else if app.pointing { .None } else { app.cursor } }

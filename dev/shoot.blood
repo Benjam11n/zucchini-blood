@@ -1,0 +1,37 @@
+namespace zucchini_dev
+
+/// Draws one page of the app without a window and saves it as an image, twice the size.
+fn shoot(app: zucchini.App, w: f32, h: f32, file: str) -> bool needs { ui.WindowHost, zucchini.Mac } {
+    let runner = ui.app.Runner.open_headless<u8, zucchini.Msg>()
+    defer runner.close()
+    runner.set_idle_wait_ms(0)
+    zucchini.load_fonts(mut runner, "assets/fonts")
+    let state = Frame { app: app.clone(), w, h }
+    for _ in 0..6 {
+        let _ = runner.next(mut state, |s, mut sh| sh.window(0, "Zucchini", s.w, s.h),
+            |_, s, mut v| zucchini.draw_app(s.app, mut v), |mut _s, move _msg, mut _cmds| {})
+        if state.app.art.images[0] == ui.ImageId.none() {
+            let _ = runner.with_window(0) { mut w => state.app.art = zucchini.load_art(mut w, "assets/images") }
+            runner.invalidate(0)
+        }
+    }
+    let saved = false
+    let _ = runner.with_window(0) { mut w => saved = w.screenshot(file) }
+    saved
+}
+
+struct Frame { app: zucchini.App, w: f32, h: f32 }
+
+fn shoot_pages(folder: str, dark: bool) needs { sql.Db, std.sys.Clock, zucchini.Mac, ui.WindowHost } fails { sql.Error, std.sys.IoError } {
+    let at = zucchini.now()?
+    zucchini.settle_days(at.date)?
+    let settings = zucchini.load_settings()?
+    settings.theme = if dark { zucchini.Theme.Dark } else { .Light }
+    let app = zucchini.App { at, settings, board: zucchini.board(at.date)? }
+    app.cursor = app.board.rows().get_cloned(0)
+    let prefix = if dark { "dark" } else { "light" }
+    for page in zucchini.pages() {
+        app.page = page
+        let _ = shoot(app, 1080.0, 792.0, "$folder/$prefix-${page.label()}.png")
+    }
+}

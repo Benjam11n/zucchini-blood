@@ -10,12 +10,10 @@ Package {
     ffi: .Some { value: Ffi {
         symbols: ["zdb_*", "zuc_*"]
         macos: Link {
-            c_sources: ["native/sqlite.c"]
+            c_sources: ["native/sqlite.c", "native/mac.m"]
+            c_flags: ["-fobjc-arc"]
             libs: ["sqlite3"]
-        }
-        windows: Link {
-            c_sources: ["native/sqlite.c"]
-            libs: ["winsqlite3"]
+            frameworks: ["AppKit", "ImageIO", "ServiceManagement", "UniformTypeIdentifiers", "UserNotifications"]
         }
     } }
 }

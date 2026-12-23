@@ -1,0 +1,79 @@
+namespace zucchini
+
+/// One line of text as wide as its words.
+pub fn line<M>(mut v: ui.View<M>, key: str, text: str, t: Type, color: u32) {
+    v.text_box(key, text, .Hug, .Fixed { pt: t.line }, v.style(t.style(color)))
+}
+
+/// One line of text in a box of its own width, cut off with an ellipsis when it is too long.
+pub fn line_in<M>(mut v: ui.View<M>, key: str, text: str, w: ui.Sizing, t: Type, color: u32, align: ui.TextAlign = .Left) {
+    let style = ui.Style { text_align: .Some(align), ..t.style(color) }
+    v.text_box(key, text, w, .Fixed { pt: t.line }, v.style(style))
+}
+
+/// The words of `text` broken into lines of at most `width` points.
+pub fn wrap<M>(mut v: ui.View<M>, text: str, width: f32, t: Type) -> Vec<str> {
+    let font = t.font()
+    let lines: Vec<str> = []
+    let current = ""
+    for word in text.split(" ") {
+        let longer = if current.is_empty() { word.clone() } else { "$current $word" }
+        if !current.is_empty() && v.measure_text(longer, font) > width {
+            lines.push(move current)
+            current = word.clone()
+        } else {
+            current = move longer
+        }
+    }
+    lines.push(move current)
+    lines
+}
+
+/// Text that continues on more lines when it is wider than `width`.
+pub fn paragraph<M>(
+    mut v: ui.View<M>,
+    key: str,
+    text: str,
+    width: f32,
+    t: Type,
+    color: u32,
+    align: ui.TextAlign = .Left,
+) {
+    let lines = wrap(mut v, text, width, t)
+    v.col(key, ui.Box { w: .Fixed { pt: width } }) { mut v =>
+        for i in 0..lines.len() { line_in(mut v, "line$i", lines[i], .Fill, t, color, align) }
+    }
+}
+
+pub fn glyph<M>(mut v: ui.View<M>, key: str, icon: Icon, size: f32, color: u32) {
+    let t = Type { size, line: size, face: .Icons }
+    v.text_box(key, icon.glyph(), .Fixed { pt: size }, .Fixed { pt: size }, v.style(t.style(color)))
+    v.decorative()
+}
+
+pub fn dot<M>(mut v: ui.View<M>, key: str, size: f32, color: u32) {
+    fill(mut v, key, .Fixed { pt: size }, .Fixed { pt: size }, size / 2.0, color)
+}
+
+pub fn fill<M>(mut v: ui.View<M>, key: str, w: ui.Sizing, h: ui.Sizing, radius: f32, color: u32) {
+    let style = v.style(ui.Style { bg: .Some(ink(color)), radius })
+    v.rect(key, ui.Box { style, w, h })
+    v.decorative()
+}
+
+/// A hairline across the whole width.
+pub fn separator<M>(mut v: ui.View<M>, key: str, color: u32) { fill(mut v, key, .Fill, .Fixed { pt: 1.0 }, 0.0, color) }
+
+/// Empty space that pushes what follows to the end of a row or column.
+pub fn push_apart<M>(mut v: ui.View<M>, key: str) { v.spacer(key, .Fill, .Fill) }
+
+/// A ring just outside the group being drawn, for the element the keyboard is on.
+pub fn focus_ring<M>(mut v: ui.View<M>, w: f32, h: f32, radius: f32, p: Palette) {
+    let _ = v.paint_rect(ui.PaintRect {
+        at: ui.Rect.new(-3.0, -3.0, w + 6.0, h + 6.0)
+        fill: ui.Color.clear()
+        radius: radius + 3.0
+        border_w: 3.0
+        border_color: ink(p.mix(p.primary, 0.5))
+    })
+}

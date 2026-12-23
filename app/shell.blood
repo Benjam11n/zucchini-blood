@@ -1,0 +1,88 @@
+namespace zucchini
+
+/// The main window: navigation, the page and, for some pages, a column beside it.
+pub fn draw_app(app: App, mut v: ui.View<Msg>) {
+    let p = palette(app.settings.theme != .Light)
+    let size = v.vp()
+    let wide = size.w >= 1024.0
+    let wider = size.w >= 1280.0
+    let style = v.style(ui.Style { bg: .Some(ink(p.background)) })
+    let nav: f32 = if wider { 96.0 } else if wide { 72.0 } else { 0.0 }
+    let beside: f32 = if !wide || !(app.page is (.Today | .History)) { 0.0 } else if wider { 340.0 } else { 280.0 }
+    let pad: ui.Insets = if wider { ui.Insets.xy(32.0, 32.0) } else if wide { ui.Insets.xy(16.0, 32.0) } else { ui.Insets.xy(24.0, 24.0) }
+    let most: f32 = if app.page == .Insights { 1152.0 } else if wider { 768.0 } else { 672.0 }
+    let w = std.num.min(size.w - nav - beside - pad.left * 2.0, most)
+    v.stack("app", ui.Box { style, h: .Fill }) { mut v =>
+        v.row("columns", ui.Box { h: .Fill }) { mut v =>
+            if wide { side_nav(app, mut v, nav, p) }
+            v.scroll("page-${app.page.label()}", ui.Box { h: .Fill, style: v.style(ui.Style { pad }) }) { mut v =>
+                v.col("middle", ui.Box { align: .Center }) { mut v =>
+                    v.col("content", ui.Box { w: .Fixed { pt: w } }) { mut v => draw_page(app, mut v, w, p) }
+                }
+            }
+            if beside > 0.0 { side_column(app, mut v, beside, wider, p) }
+        }
+        if app.page == .Today && app.past.is_none() && size.w >= 768.0 { draw_key_hint(app, mut v, p) }
+    }
+}
+
+fn draw_page(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    match app.page {
+        .Today => draw_today(app, mut v, w, p)
+        _ => {}
+    }
+}
+
+fn side_column(app: App, mut v: ui.View<Msg>, w: f32, wider: bool, p: Palette) {
+    let p = p.in_card()
+    let pad: f32 = if wider { 20.0 } else { 16.0 }
+    v.row("beside", ui.Box { w: .Fixed { pt: w }, h: .Fill, style: v.style(ui.Style { bg: .Some(ink(p.card)) }) }) { mut v =>
+        fill(mut v, "edge", .Fixed { pt: 1.0 }, .Fill, 0.0, over(p.background, p.border, 0.7))
+        v.scroll("side", ui.Box { h: .Fill, style: v.style(ui.Style { pad: ui.Insets.xy(pad, 32.0) }) }) { mut v =>
+            draw_today_sidebar(app, mut v, w - 1.0 - pad * 2.0, p)
+        }
+    }
+}
+
+fn side_nav(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    let p = p.in_card()
+    let line_color = p.mix(p.border, 0.7)
+    v.row("nav", ui.Box { w: .Fixed { pt: w }, h: .Fill, style: v.style(ui.Style { bg: .Some(ink(p.card)) }) }) { mut v =>
+        v.col("items", ui.Box { h: .Fill, align: .Center, gap: 24.0, pad: ui.Insets.xy(0.0, 24.0) }) { mut v =>
+            v.col("brand", ui.Box { gap: 4.0, align: .Center }) { mut v =>
+                draw_picture(mut v, "logo", .Logo, 48.0, 4.0, app.art)
+                line(mut v, "name", "Zucchini", BODY.cut(.BoldTight), p.foreground)
+            }
+            v.col("pages", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                for page in pages() {
+                    let side: ui.Sizing = .Fixed { pt: 56.0 }
+                    let here = page == app.page
+                    let color = if here { p.primary_text } else { p.muted_text }
+                    let style = v.style(ui.Style {
+                        bg: if here { .Some(ink(p.primary)) } else { .None }
+                        border: .Some(ink(if here { p.primary } else { line_color }))
+                        border_w: 1.0
+                        radius: 16.0
+                    })
+                    v.stack(page.label(), ui.Box { w: side, h: side }) { mut v =>
+                        if here { drop_shadow(mut v, 56.0, 56.0, 16.0, p) }
+                        v.row("button", ui.Box { style, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                            glyph(mut v, "icon", page.icon(), 20.0, color)
+                        }
+                    }
+                    v.on_click(.Open(page))
+                    v.describe(if here { ui.SELECTED } else { 0 }, page.label())
+                }
+            }
+            push_apart(mut v, "space")
+            let round = v.style(ui.Style { border: .Some(ink(line_color)), border_w: 1.0, radius: 20.0, hover_bg: .Some(ink(p.mix(p.input, 0.5))) })
+            let side: ui.Sizing = .Fixed { pt: 40.0 }
+            v.row("help", ui.Box { style: round, w: side, h: side, align: .Center, justify: .Center }) { mut v =>
+                glyph(mut v, "icon", .CircleHelp, 20.0, p.muted_text)
+            }
+            v.on_click(.ShowFeatures)
+            v.describe(0, "Open feature highlights")
+        }
+        fill(mut v, "edge", .Fixed { pt: 1.0 }, .Fill, 0.0, over(p.background, p.border, 0.7))
+    }
+}

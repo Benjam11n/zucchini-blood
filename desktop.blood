@@ -1,0 +1,62 @@
+namespace zucchini
+
+/// What the app uses of macOS beyond its windows. See native/mac.m.
+pub extern service Mac {
+    fn start() -> i32 = "zuc_start"
+    fn signal() -> i32 = "zuc_signal"
+    fn other_copy() -> i32 = "zuc_other_copy"
+    fn dark() -> i32 = "zuc_dark"
+    fn resources(mut out: [u8]) -> i32 = "zuc_resources"
+    fn activate() = "zuc_activate"
+    fn tray(shown: i32, snooze: i32, can_snooze: i32, icon: [u8]) = "zuc_tray"
+    fn notify(title: [u8], body: [u8], picture: [u8], wind_down: i32) = "zuc_notify"
+    fn choose_database(title: [u8], button: [u8], mut out: [u8]) -> i32 = "zuc_choose_database"
+    fn choose_folder(title: [u8], button: [u8], mut out: [u8]) -> i32 = "zuc_choose_folder"
+    fn save_database(title: [u8], name: [u8], mut out: [u8]) -> i32 = "zuc_save_database"
+    fn open_folder(path: [u8]) -> i32 = "zuc_open_folder"
+    fn alert(title: [u8], body: [u8]) = "zuc_alert"
+    fn open_at_login(wanted: i32) -> i32 = "zuc_open_at_login"
+    fn image(path: [u8], side: i32, mut out: [u8]) -> i32 = "zuc_image"
+}
+
+/// Something that happened outside the app's windows.
+@derive(Copy, Eq)
+pub enum Signal { Open, ShowWidget, Snooze, Quit, WindDown, Wake, Theme }
+
+pub fn next_signal() -> Option<Signal> needs { Mac } {
+    let signals: [Signal; 7] = [.Open, .ShowWidget, .Snooze, .Quit, .WindDown, .Wake, .Theme]
+    let code = Mac.signal()
+    if code < 1 || code > 7 { .None } else { .Some(signals[(code - 1).to_u64()]) }
+}
+
+/// Paths are at most 1024 bytes on macOS.
+fn path_from(buf: [u8], length: i32) -> Option<str> {
+    if length < 0 || length.to_u64() > buf.len() { return .None }
+    let path = try { std.text.from_utf8_slice(buf[0..length.to_u64()])? } catch { std.Malformed { .. } => return .None }
+    .Some(path)
+}
+
+pub fn choose_backup() -> Option<str> needs { Mac } {
+    let buf: [u8; 1024] = [0u8; 1024]
+    let n = Mac.choose_database("Choose Zucchini backup to restore", "Preview backup", mut buf)
+    path_from(buf, n)
+}
+
+pub fn choose_backup_target(name: str) -> Option<str> needs { Mac } {
+    let buf: [u8; 1024] = [0u8; 1024]
+    let n = Mac.save_database("Export Zucchini backup", name, mut buf)
+    path_from(buf, n)
+}
+
+pub fn choose_csv_folder() -> Option<str> needs { Mac } {
+    let buf: [u8; 1024] = [0u8; 1024]
+    let n = Mac.choose_folder("Export Zucchini CSV data", "Export CSV", mut buf)
+    path_from(buf, n)
+}
+
+/// The folder with fonts, images and migrations: inside the app bundle, or the checkout without one.
+pub fn asset_folder() -> str needs { Mac } {
+    let buf: [u8; 1024] = [0u8; 1024]
+    let n = Mac.resources(mut buf)
+    path_from(buf, n) ?? "."
+}

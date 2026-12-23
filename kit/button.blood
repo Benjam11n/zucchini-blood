@@ -1,0 +1,122 @@
+namespace zucchini
+
+@derive(Copy, Eq)
+pub enum Variant { Primary, Outline, Ghost, Secondary, Destructive }
+
+@derive(Copy, Eq)
+pub enum Size { Default, Small, Tiny }
+
+/// How a button looks. An icon without a label makes a square button.
+@derive(Copy)
+pub struct Look {
+    variant: Variant = .Primary
+    size: Size = .Default
+    icon: Option<Icon> = .None
+    /// Put the icon behind the label.
+    trailing: bool = false
+    round: bool = false
+    disabled: bool = false
+    /// Replaces the text color.
+    color: Option<u32> = .None
+    w: ui.Sizing = .Hug
+}
+
+/// The fill, text and border of a button at rest and under the pointer.
+@derive(Copy)
+struct Tone { fill: Option<u32>, hover: u32, text: u32, hover_text: u32, border: Option<u32> }
+
+fn Variant.tone(variant: Variant, p: Palette) -> Tone {
+    match variant {
+        .Primary => Tone { fill: .Some(p.primary), hover: p.primary, text: p.primary_text, hover_text: p.primary_text, border: .None }
+        .Secondary => {
+            let hover = p.mix(p.secondary, 0.8)
+            Tone { fill: .Some(p.secondary), hover, text: p.secondary_text, hover_text: p.secondary_text, border: .None }
+        }
+        .Destructive => {
+            let rest: f32 = if p.dark { 0.2 } else { 0.1 }
+            Tone {
+                fill: .Some(p.mix(p.destructive, rest))
+                hover: p.mix(p.destructive, rest + 0.1)
+                text: p.destructive
+                hover_text: p.destructive
+                border: .None
+            }
+        }
+        .Ghost => {
+            let hover = p.mix(p.muted, if p.dark { 0.5 } else { 1.0 })
+            Tone { fill: .None, hover, text: p.text, hover_text: p.foreground, border: .None }
+        }
+        .Outline => {
+            let fill = if p.dark { p.mix(p.input, 0.3) } else { p.background }
+            let hover = if p.dark { p.mix(p.input, 0.5) } else { p.muted }
+            Tone { fill: .Some(fill), hover, text: p.text, hover_text: p.foreground, border: .Some(p.pick(p.border, p.input)) }
+        }
+    }
+}
+
+@derive(Copy)
+struct Measure { height: f32, gap: f32, pad: f32, radius: f32, icon: f32, text: Type }
+
+fn Size.measure(size: Size) -> Measure {
+    match size {
+        .Default => Measure { height: 32.0, gap: 6.0, pad: 11.0, radius: 16.0, icon: 16.0, text: BODY.cut(.Medium) }
+        .Small => Measure { height: 28.0, gap: 4.0, pad: 11.0, radius: 14.0, icon: 16.0, text: Type { size: 12.8, line: 18.0, face: .Medium } }
+        .Tiny => Measure { height: 24.0, gap: 4.0, pad: 9.0, radius: 14.0, icon: 12.0, text: SMALL.cut(.Medium) }
+    }
+}
+
+/// Text or an icon that changes color with the button it is in.
+fn follow(t: Type, color: u32, hover: u32) -> ui.Style {
+    ui.Style { hover_color: .Some(ink(hover)), inherit_hover: true, ..t.style(color) }
+}
+
+fn button_icon<M>(mut v: ui.View<M>, icon: Icon, size: f32, color: u32, hover: u32) {
+    let style = follow(Type { size, line: size, face: .Icons }, color, hover)
+    v.text_box("icon", icon.glyph(), .Fixed { pt: size }, .Fixed { pt: size }, v.style(style))
+    v.decorative()
+}
+
+/// A button. `label` is drawn unless it is only a name for an icon button: see `icon_button`.
+pub fn button<M>(mut v: ui.View<M>, key: str, label: str, look: Look, p: Palette, move msg: M) {
+    pressable(mut v, key, label, true, look, p, move msg)
+}
+
+/// A square button with an icon. `name` is for assistive technology.
+pub fn icon_button<M>(mut v: ui.View<M>, key: str, name: str, look: Look, p: Palette, move msg: M) {
+    pressable(mut v, key, name, false, look, p, move msg)
+}
+
+fn pressable<M>(mut v: ui.View<M>, key: str, label: str, labelled: bool, look: Look, p: Palette, move msg: M) {
+    let tone = look.variant.tone(p)
+    let m = look.size.measure()
+    let glow = if p.dark { 1.25 } else { 1.1 }
+    let text = look.color ?? tone.text
+    let hover_text = bright(look.color ?? tone.hover_text, glow)
+    let border = tone.border.map({ move c => ink(c) })
+    let style = v.style(ui.Style {
+        bg: tone.fill.map({ move c => ink(c) })
+        hover_bg: .Some(ink(bright(tone.hover, glow)))
+        pressed_bg: .Some(ink(bright(tone.hover, 0.95)))
+        border_w: if tone.border.is_some() { 1.0 } else { 0.0 }
+        border
+        radius: if look.round { m.height / 2.0 } else { m.radius }
+        opacity: if look.disabled { 0.5 } else { 1.0 }
+        pad: ui.Insets.xy(if labelled { m.pad } else { 0.0 }, 0.0)
+    })
+    let w: ui.Sizing = if labelled { look.w } else { .Fixed { pt: m.height } }
+    let shape = ui.Box { style, w, h: .Fixed { pt: m.height }, gap: m.gap, align: .Center, justify: .Center }
+    v.row(key, shape) { mut v =>
+        if look.icon is .Some(icon) && !look.trailing { button_icon(mut v, icon, m.icon, text, hover_text) }
+        if labelled {
+            let style = v.style(follow(m.text, text, hover_text))
+            v.text_box("label", label, .Hug, .Fixed { pt: m.text.line }, style)
+        }
+        if look.icon is .Some(icon) && look.trailing { button_icon(mut v, icon, m.icon, text, hover_text) }
+    }
+    if look.disabled {
+        v.describe(ui.DISABLED, label)
+    } else {
+        v.on_click(move msg)
+        v.describe(0, label)
+    }
+}

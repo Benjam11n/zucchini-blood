@@ -1,0 +1,156 @@
+namespace zucchini
+
+const ROW_TEXT: Type = Type { size: 14.0, line: 19.25 }
+
+/// A daily habit or a habit carried over from yesterday.
+struct DailyRow {
+    name: str
+    color: u32
+    done: bool
+    streak: Option<Streak> = .None
+    disabled: bool = false
+    focused: bool = false
+    /// Without it, the row only shows what happened.
+    press: Option<Msg> = .None
+}
+
+fn DailyRow.draw(row: DailyRow, mut v: ui.View<Msg>, key: str, w: f32, p: Palette) {
+    let streak = row.streak.map({ move s => "${s.current}d" })
+    let streak_w = match streak { .Some(text) => v.measure_text(text, SMALL.cut(.MediumFigures).font()) + 12.0, .None => 0.0 }
+    let lines = wrap(mut v, row.name, w - 52.0 - streak_w, ROW_TEXT)
+    let h = 20.0 + ROW_TEXT.line * lines.len().to_f32()
+    let live = row.press.is_some() && !row.disabled
+    let hover = live && !row.done
+    let shape = ui.Style {
+        radius: 16.0
+        pad: ui.Insets.xy(12.0, 0.0)
+        hover_bg: if hover { .Some(ink(p.mix(p.muted, 0.25))) } else { .None }
+        pressed_bg: if hover { .Some(ink(p.mix(p.muted, 0.35))) } else { .None }
+        opacity: if row.disabled { 0.55 } else { 1.0 }
+    }
+    v.row(key, ui.Box { style: v.style(shape), h: .Fixed { pt: h }, gap: 12.0, align: .Center }) { mut v =>
+        if row.focused { focus_ring(mut v, w, h, 16.0, p) }
+        check_mark(mut v, row.done, row.color)
+        let color = if row.done { p.mix(p.muted_text, 0.5) } else { p.text }
+        let glow: f32 = if hover { p.pick_f(1.5, 1.75) } else { 1.0 }
+        crossable(mut v, "name", lines, row.done, follow(ROW_TEXT, color, bright(color, glow)), p.mix(p.muted_text, 0.3))
+        if row.streak is .Some(s) {
+            line(mut v, "streak", "${s.current}d", SMALL.cut(.MediumFigures), if s.current >= s.best { p.secondary } else { p.primary })
+        }
+    }
+    if live { if row.press is .Some(msg) { v.on_click(msg.clone()) } }
+    v.describe_switch(row.done)
+}
+
+fn check_mark(mut v: ui.View<Msg>, done: bool, color: u32) {
+    let style = v.style(ui.Style {
+        bg: if done { .Some(ink(color)) } else { .None }
+        border: .Some(ink(color))
+        border_w: 2.0
+        radius: 8.0
+    })
+    v.row("check", ui.Box { style, w: .Fixed { pt: 16.0 }, h: .Fixed { pt: 16.0 }, align: .Center, justify: .Center }) { mut v =>
+        if done { glyph(mut v, "tick", .Check, 14.0, WHITE) }
+    }
+}
+
+/// Lines of text with a line through them when `crossed`.
+fn crossable(mut v: ui.View<Msg>, key: str, lines: [str], crossed: bool, look: ui.Style, strike: u32) {
+    let style = v.style(look)
+    v.col(key, ui.Box { align: .Start }) { mut v =>
+        for i in 0..lines.len() {
+            v.stack_ix(i, ui.Box { w: .Hug, h: .Fixed { pt: ROW_TEXT.line } }) { mut v =>
+                if crossed { cross_out(mut v, lines[i], ROW_TEXT, strike) }
+                v.text_box("text", lines[i], .Hug, .Fixed { pt: ROW_TEXT.line }, style)
+            }
+        }
+    }
+}
+
+/// Draws the line through a text that is about to be drawn in the group just opened.
+fn cross_out(mut v: ui.View<Msg>, text: str, t: Type, color: u32) {
+    let at = ui.Rect.new(0.0, t.line / 2.0 - 0.5, v.measure_text(text, t.font()), 1.0)
+    let _ = v.paint_rect(ui.PaintRect { at, fill: ink(color) })
+}
+
+/// A weekly or monthly habit, done a number of times per period.
+struct PeriodRow {
+    habit: i64
+    name: str
+    category: Category
+    frequency: Frequency
+    count: u64
+    target: u64
+    focused: bool = false
+    editable: bool = false
+}
+
+fn PeriodRow.draw(row: PeriodRow, mut v: ui.View<Msg>, key: str, w: f32, s: Settings, p: Palette) {
+    let done = row.count >= row.target
+    let look = s.style(row.category)
+    let live = row.editable && !done
+    let shade = readable(look.color)
+    let fill = if done { p.mix(p.muted, 0.15) } else { p.surface }
+    let shape = ui.Style {
+        radius: 16.0
+        pad: ui.Insets.xy(10.0, 0.0)
+        bg: if done { .Some(ink(fill)) } else { .None }
+        hover_bg: if live { .Some(ink(p.mix(p.muted, 0.25))) } else { .None }
+    }
+    let p = p.on(fill)
+    v.row(key, ui.Box { style: v.style(shape), h: .Fixed { pt: 40.0 }, gap: 8.0, align: .Center }) { mut v =>
+        if row.focused { focus_ring(mut v, w, 40.0, 16.0, p) }
+        if row.editable {
+            v.row("steps", ui.Box { w: .Hug, gap: 6.0, align: .Center }) { mut v =>
+                step_button(mut v, row, done, look.color, p)
+                let minus = Look { variant: .Ghost, size: .Tiny, icon: .Some(.Minus) }
+                v.row("less", ui.Box { style: v.style(ui.Style { opacity: if row.count == 0 { 0.0 } else { 0.2 }, hover_opacity: .Some(if row.count == 0 { 0.0 } else { 1.0 }) }), w: .Hug }) { mut v =>
+                    icon_button(mut v, "button", "Decrease progress for ${row.name}", Look { disabled: row.count == 0, ..minus }, p, .Do(.Progress { habit: row.habit, delta: -1 }))
+                }
+            }
+        }
+        glyph(mut v, "category", look.icon, 14.0, p.mix(shade, 0.7))
+        let color = if done { p.mix(p.muted_text, 0.65) } else { p.text }
+        v.stack("name", ui.Box { h: .Fixed { pt: 20.0 }, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+            if done { cross_out(mut v, row.name, BODY, p.mix(p.muted_text, 0.3)) }
+            v.text_box("text", row.name, .Fill, .Fixed { pt: 20.0 }, v.style(follow(BODY, color, bright(color, if live { p.pick_f(1.5, 1.75) } else { 1.0 }))))
+        }
+        goal_progress(mut v, row.count, row.target, "", look.color, p)
+    }
+}
+
+fn step_button(mut v: ui.View<Msg>, row: PeriodRow, done: bool, color: u32, p: Palette) {
+    let name = "Increase progress for ${row.name}"
+    let more: Msg = .Do(.Progress { habit: row.habit, delta: 1 })
+    if done {
+        let style = v.style(ui.Style { bg: .Some(ink(color)), hover_bg: .Some(ink(bright(color, p.pick_f(1.1, 1.25)))), radius: 14.0 })
+        v.row("more", ui.Box { style, w: .Fixed { pt: 24.0 }, h: .Fixed { pt: 24.0 }, align: .Center, justify: .Center }) { mut v =>
+            glyph(mut v, "icon", .Plus, 12.0, text_on(color))
+        }
+        v.on_click(move more)
+        v.describe(0, name)
+    } else {
+        icon_button(mut v, "more", name, Look { variant: .Outline, size: .Tiny, icon: .Some(.Plus) }, p, move more)
+    }
+}
+
+/// A short bar and "2 / 5".
+fn goal_progress(mut v: ui.View<Msg>, count: u64, target: u64, unit: str, color: u32, p: Palette) {
+    v.row("progress", ui.Box { w: .Hug, gap: 8.0, align: .Center }) { mut v =>
+        let share = std.num.min(count.to_f32() / target.to_f32(), 1.0)
+        bar(mut v, "bar", 48.0, 4.0, share, color, p.mix(p.muted, 0.4))
+        let done = count >= target
+        let fill = if done { p.mix(p.primary, 0.1) } else { p.muted }
+        let text = Type { size: 11.2, line: 16.0, face: .MediumFigures }
+        pill(mut v, "count", "$count / $target$unit", text, 20.0, 8.0, .Some(fill), .None, if done { p.primary } else { p.muted_text })
+    }
+}
+
+fn focus_goal_row(mut v: ui.View<Msg>, key: str, g: GoalProgress, p: Palette) {
+    let color = if g.done() { p.mix(p.muted_text, 0.65) } else { p.primary }
+    v.row(key, ui.Box { h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
+        glyph(mut v, "icon", .Timer, 14.0, color)
+        line_in(mut v, "label", "Focus quota", .Fill, BODY.cut(.Medium), color)
+        goal_progress(mut v, g.minutes.to_u64(), g.goal.target.to_u64(), " m", p.primary, p)
+    }
+}
