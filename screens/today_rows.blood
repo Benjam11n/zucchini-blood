@@ -15,10 +15,24 @@ struct DailyRow {
 }
 
 fn DailyRow.draw(row: DailyRow, mut v: ui.View<Msg>, key: str, w: f32, p: Palette) {
+    row.draw_with(mut v, key, w, 0.0, p) { mut _v => }
+}
+
+/// Draws the row with buttons at its end that are `side` points wide.
+@inline
+fn DailyRow.draw_with(
+    row: DailyRow,
+    mut v: ui.View<Msg>,
+    key: str,
+    w: f32,
+    side: f32,
+    p: Palette,
+    buttons: |mut ui.View<Msg>| -> (),
+) {
     let streak = row.streak.map({ move s => "${s.current}d" })
     let streak_w = match streak { .Some(text) => v.measure_text(text, SMALL.cut(.MediumFigures).font()) + 12.0, .None => 0.0 }
-    let lines = wrap(mut v, row.name, w - 52.0 - streak_w, ROW_TEXT)
-    let h = 20.0 + ROW_TEXT.line * lines.len().to_f32()
+    let lines = wrap(mut v, row.name, w - 52.0 - streak_w - side, ROW_TEXT)
+    let h = 20.0 + std.num.max(ROW_TEXT.line * lines.len().to_f32(), if side > 0.0 { 28.0 } else { 0.0 })
     let live = row.press.is_some() && !row.disabled
     let hover = live && !row.done
     let shape = ui.Style {
@@ -37,6 +51,7 @@ fn DailyRow.draw(row: DailyRow, mut v: ui.View<Msg>, key: str, w: f32, p: Palett
         if row.streak is .Some(s) {
             line(mut v, "streak", "${s.current}d", SMALL.cut(.MediumFigures), if s.current >= s.best { p.secondary } else { p.primary })
         }
+        buttons(mut v)
     }
     if live { if row.press is .Some(msg) { v.on_click(msg.clone()) } }
     v.describe_switch(row.done)

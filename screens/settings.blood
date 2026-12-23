@@ -1,0 +1,233 @@
+namespace zucchini
+
+fn draw_settings(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    v.col("settings", ui.Box { gap: 32.0 }) { mut v =>
+        let at = app.prefs.tab
+        tabs(mut v, "tabs", [
+            TabItem { label: "General", icon: .Some(.Bell), on: at == .General, msg: Msg.OpenTab(.General) }
+            TabItem { label: "Habits", icon: .Some(.ListTodo), on: at == .Habits, msg: .OpenTab(.Habits) }
+            TabItem { label: "Pomodoro", icon: .Some(.TimerReset), on: at == .Pomodoro, msg: .OpenTab(.Pomodoro) }
+            TabItem { label: "Appearance", icon: .Some(.Palette), on: at == .Appearance, msg: .OpenTab(.Appearance) }
+        ], .Fill, false, p)
+        v.col("cards", ui.Box { gap: 24.0 }) { mut v =>
+            match at {
+                .General => {
+                    reminder_card(app, mut v, w, p)
+                    data_card(app, mut v, w, p)
+                }
+                .Habits => {
+                    wind_down_card(app, mut v, w, p)
+                    category_card(app, mut v, w, p)
+                    manage_card(app, mut v, w, p)
+                    quota_card(app, mut v, w, p)
+                }
+                .Pomodoro => pomodoro_card(app, mut v, w, p)
+                .Appearance => appearance_card(app, mut v, p)
+            }
+        }
+    }
+}
+
+struct SettingsAction { label: str, look: Look, msg: Msg }
+
+/// A card of settings with its title, a button under it and what it is for.
+@inline
+fn settings_card(
+    mut v: ui.View<Msg>,
+    icon: Icon,
+    title: str,
+    note: str,
+    action: Option<SettingsAction>,
+    p: Palette,
+    body: |mut ui.View<Msg>| -> (),
+) {
+    let shape = card(mut v, p)
+    let p = p.in_card()
+    v.col(title, shape) { mut v =>
+        v.col("head", ui.Box { gap: 4.0 }) { mut v =>
+            v.row("title", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                glyph(mut v, "icon", icon, 16.0, p.primary)
+                line(mut v, "text", title, CARD_TITLE, p.text)
+            }
+            if action is .Some(a) { button(mut v, "action", a.label, a.look, p, a.msg.clone()) }
+            line(mut v, "note", note, BODY, p.muted_text)
+        }
+        v.col("body", ui.Box { gap: 4.0 }) { mut v => body(mut v) }
+    }
+}
+
+fn reminder_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    let s = app.settings
+    let inner = w - CARD_PAD * 2.0
+    settings_card(mut v, .Bell, "Reminders", "Configure daily reminders.", .None, p) { mut v =>
+        let p = p.in_card()
+        setting_row(mut v, "on", "Enable reminder", "Receive daily notifications for incomplete habits.", .None, 32.0, inner, p) { mut v =>
+            switch(mut v, "switch", "Enable reminder", s.reminder, p, .Change(Settings { reminder: !s.reminder, ..s.clone() }))
+        }
+        if s.reminder {
+            let text = "Zucchini cannot verify desktop notification delivery on this platform."
+            let style = v.style(ui.Style {
+                bg: .Some(ink(p.mix(p.muted, 0.25)))
+                border: .Some(ink(p.mix(p.border, 0.6)))
+                border_w: 1.0
+                radius: 14.0
+                pad: ui.Insets.xy(17.0, 13.0)
+            })
+            v.col("warning", ui.Box { style }) { mut v => paragraph(mut v, "text", text, inner - 34.0, BODY, p.muted_text) }
+        }
+        setting_row(mut v, "time", "Time", "When should we remind you?", .None, 118.0, inner, p) { mut v =>
+            time_box(app, mut v, "Reminder time", .ReminderTime, p)
+        }
+        v.col("line", ui.Box { pad: ui.Insets.xy(0.0, 8.0) }) { mut v => separator(mut v, "line", p.border) }
+        v.col("background", ui.Box { gap: 4.0, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
+            line(mut v, "title", "Background reminders", BODY.cut(.Medium), p.text)
+            let note = "Only turn these on if you want reminders to keep working after you close the window."
+            paragraph(mut v, "note", note, inner - 24.0, BODY, p.muted_text)
+        }
+        setting_row(mut v, "login", "Launch at login", "Start Zucchini automatically when you sign in.", .None, 32.0, inner, p) { mut v =>
+            let next = Settings { launch_at_login: !s.launch_at_login, ..s.clone() }
+            switch(mut v, "switch", "Launch at login", s.launch_at_login, p, .Change(next))
+        }
+        setting_row(mut v, "tray", "Keep running in tray", "Closing the window keeps Zucchini alive for reminders.", .None, 32.0, inner, p) { mut v =>
+            switch(mut v, "switch", "Keep running in tray", s.tray, p, .Change(Settings { tray: !s.tray, ..s.clone() }))
+        }
+        let note = "How many minutes tray snooze waits before reminding again."
+        setting_row(mut v, "snooze", "Snooze length", note, app.problem(.Snooze), 80.0, inner, p) { mut v =>
+            number_box(app, mut v, "Snooze length", .Snooze, app.problem(.Snooze).is_some(), p)
+        }
+    }
+}
+
+/// A box for a setting that is a whole number.
+fn number_box(app: App, mut v: ui.View<Msg>, name: str, place: Box, wrong: bool, p: Palette) {
+    let style = ui.Style { text_align: .Some(.Center), pad: field_pad(BODY, 11.0, 32.0), ..p.input_style(BODY, wrong) }
+    let shape = ui.FieldSpec { w: .Fixed { pt: 80.0 }, h: .Fixed { pt: 32.0 }, style: v.style(style) }
+    v.field("number", "", app.text(place), shape) { move text => .Type(Typing { place, text: digits(text, 3) }) }
+    v.on_key(.Enter, ui.Mods {}, .Settle)
+    v.describe(0, name)
+}
+
+/// A box for a time of day, such as "08:30 PM".
+fn time_box(app: App, mut v: ui.View<Msg>, name: str, place: Box, p: Palette) {
+    let style = ui.Style { pad: field_pad(BODY, 11.0, 32.0), ..p.input_style(BODY.cut(.RegularFigures)) }
+    v.stack("time", ui.Box { w: .Fixed { pt: 118.0 }, h: .Fixed { pt: 32.0 } }) { mut v =>
+        let shape = ui.FieldSpec { h: .Fixed { pt: 32.0 }, style: v.style(style) }
+        v.field("box", "", app.text(place), shape) { move text => .Type(Typing { place, text }) }
+        v.on_key(.Enter, ui.Mods {}, .Settle)
+        v.describe(0, name)
+        v.row("side", ui.Box { h: .Fill, align: .Center, justify: .End, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
+            glyph(mut v, "clock", .Clock3, 13.0, if p.dark { 0x000000 } else { p.text })
+        }
+    }
+}
+
+fn wind_down_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    let open = SettingsAction {
+        label: "Open Wind Down"
+        look: Look { variant: .Outline, size: .Small }
+        msg: .Open(.WindDown)
+    }
+    settings_card(mut v, .MoonStar, "Wind Down", "Evening routine", .Some(open), p) { mut v =>
+        let p = p.in_card()
+        let note = "Zucchini reminds you automatically when wind down actions exist."
+        setting_row(mut v, "time", "Reminder time", note, .None, 118.0, w - CARD_PAD * 2.0, p) { mut v =>
+            time_box(app, mut v, "Wind down time", .WindDownTime, p)
+        }
+    }
+}
+
+fn manage_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    settings_card(mut v, .ListTodo, "Manage habits", "Create, edit, and reorder your habits.", .None, p) { mut v =>
+        habit_manager(app, mut v, w - CARD_PAD * 2.0, p.in_card())
+    }
+}
+
+fn quota_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    settings_card(mut v, .Timer, "Focus quota", "Set weekly and monthly focus targets.", .None, p) { mut v =>
+        let p = p.in_card()
+        v.row("goals", ui.Box { gap: 16.0 }) { mut v =>
+            quota_form(app, mut v, .Weekly, app.prefs.weekly, p)
+            quota_form(app, mut v, .Monthly, app.prefs.monthly, p)
+        }
+        if app.undo is .Some(undo) && undo.command is .RestoreGoal(_) {
+            v.spacer("gap", .Fill, .Fixed { pt: 8.0 })
+            undo_notice(mut v, undo.text, p, .Undo)
+        }
+    }
+}
+
+fn App.quota(app: App, f: Frequency) -> Option<GoalProgress> {
+    for g in app.board.goals { if g.goal.frequency == f { return .Some(g) } }
+    .None
+}
+
+fn quota_form(app: App, mut v: ui.View<Msg>, f: Frequency, typed: Option<str>, p: Palette) {
+    let goal = app.quota(f)
+    let set = match goal { .Some(g) => "${g.goal.target}", .None => "" }
+    let text = typed ?? set
+    v.col(f.name(), ui.Box { gap: 8.0 }) { mut v =>
+        line(mut v, "label", f.label(), Type { size: 14.0, line: 14.0, face: .Medium }, p.text)
+        v.row("form", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            let shape = input_box(mut v, text, .Fill, p, false, 36.0)
+            v.field("minutes", "Minutes", text, shape) { move text => .TypeQuota(f, digits(text, 5)) }
+            v.on_key(.Enter, ui.Mods {}, .SaveQuota(f))
+            v.describe(0, "${f.label()} focus quota in minutes")
+            if goal is .Some(g) {
+                let key = "quota-${f.name()}"
+                let armed = app.armed == key
+                let next: Msg = if armed { .ArchiveQuota(g) } else { .Arm(key) }
+                confirm_button(mut v, "archive", "Archive ${f.label()} focus quota", .Archive, armed, p, next)
+            }
+            let ok = goal_ok(f, number(text) ?? 0)
+            let look = Look { h: .Some(36.0), pad: .Some(13.0), disabled: !ok }
+            button(mut v, "save", if goal.is_some() { "Save" } else { "Add" }, look, p, .SaveQuota(f))
+        }
+    }
+}
+
+fn appearance_card(app: App, mut v: ui.View<Msg>, p: Palette) {
+    settings_card(mut v, .Palette, "Appearance", "Choose how Zucchini looks on this device.", .None, p) { mut v =>
+        let p = p.in_card()
+        v.row("themes", ui.Box { gap: 12.0 }) { mut v =>
+            for (theme, icon) in [(Theme.Light, Icon.SunMedium), (.Dark, .MoonStar), (.System, .Monitor)] {
+                let on = app.settings.theme == theme
+                let color = if on { p.foreground } else { p.muted_text }
+                let style = v.style(ui.Style {
+                    bg: .Some(ink(if on { p.mix(p.primary, 0.08) } else { p.background }))
+                    border: .Some(ink(if on { p.primary } else { p.mix(p.border, 0.6) }))
+                    hover_border: .Some(ink(if on { p.primary } else { p.border }))
+                    border_w: 1.0
+                    radius: 20.0
+                    pad: ui.Insets.xy(17.0, 13.0)
+                })
+                v.col(theme.name(), ui.Box { style, gap: 8.0, align: .Center }) { mut v =>
+                    glyph(mut v, "icon", icon, 20.0, p.mix(color, 0.7))
+                    line(mut v, "label", theme.label(), SMALL, color)
+                }
+                v.on_click(.Change(Settings { theme, ..app.settings.clone() }))
+                v.describe(if on { ui.SELECTED } else { 0 }, theme.label())
+            }
+        }
+    }
+}
+
+/// The state of saving the settings, over the bottom right of the page.
+fn save_status(app: App, mut v: ui.View<Msg>, p: Palette) {
+    let bad = !app.settings.problems().is_empty()
+    let (text, fill, border, color) = if app.prefs.failed {
+        ("Could not save settings. Your changes are still on screen.", p.mix(p.destructive, 0.2), Option<u32>.None, p.destructive)
+    } else if bad {
+        ("Fix highlighted settings", p.mix(p.destructive, 0.2), Option<u32>.None, p.destructive)
+    } else if app.settings != app.prefs.saved {
+        ("Unsaved changes", p.background, Option<u32>.Some(p.border), p.foreground)
+    } else { return }
+    v.col("save", ui.Box { h: .Fill, align: .End, justify: .End, pad: ui.Insets.all(24.0) }) { mut v =>
+        let style = v.style(ui.Style {
+            bg: .Some(ink(p.background)), border: .Some(ink(p.mix(p.border, 0.6))), border_w: 1.0
+            radius: 15.0, pad: ui.Insets.all(5.0), overlay: true, fade_enter: true
+        })
+        v.row("pill", ui.Box { style, w: .Hug }) { mut v =>
+            pill(mut v, "text", text, SMALL.cut(.Medium), 20.0, 9.0, .Some(fill), border, color)
+        }
+    }
+}

@@ -2,7 +2,7 @@ namespace zucchini
 
 /// The main window: navigation, the page and, for some pages, a column beside it.
 pub fn draw_app(app: App, mut v: ui.View<Msg>) {
-    let p = palette(app.settings.theme != .Light)
+    let p = app.palette()
     let size = v.vp()
     let wide = size.w >= 1024.0
     let wider = size.w >= 1280.0
@@ -22,13 +22,18 @@ pub fn draw_app(app: App, mut v: ui.View<Msg>) {
             }
             if beside > 0.0 { side_column(app, mut v, beside, wider, p) }
         }
-        if app.page == .Today && app.past.is_none() && size.w >= 768.0 { draw_key_hint(app, mut v, p) }
+        if app.page == .Today && app.past.is_none() && app.dialog.is_none() && size.w >= 768.0 { draw_key_hint(app, mut v, p) }
+        if app.page == .Settings { save_status(app, mut v, p) }
+        draw_dialog(app, mut v, p)
     }
 }
 
 fn draw_page(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     match app.page {
         .Today => draw_today(app, mut v, w, p)
+        .Focus => draw_focus(app, mut v, w, p)
+        .WindDown => draw_wind_down(app, mut v, w, p)
+        .Settings => draw_settings(app, mut v, w, p)
         _ => {}
     }
 }
@@ -80,7 +85,7 @@ fn side_nav(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
             v.row("help", ui.Box { style: round, w: side, h: side, align: .Center, justify: .Center }) { mut v =>
                 glyph(mut v, "icon", .CircleHelp, 20.0, p.muted_text)
             }
-            v.on_click(.ShowFeatures)
+            v.on_click(.Show(.Features(0)))
             v.describe(0, "Open feature highlights")
         }
         fill(mut v, "edge", .Fixed { pt: 1.0 }, .Fill, 0.0, over(p.background, p.border, 0.7))

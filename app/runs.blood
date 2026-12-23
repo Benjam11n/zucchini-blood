@@ -1,0 +1,51 @@
+namespace zucchini
+
+/// A run of the focus timer with its times written out.
+pub struct RunView {
+    id: str
+    title: str
+    run: FocusRun
+    rows: Vec<EntryRow>
+}
+
+struct EntryRow { range: str, minutes: str, gap: i64 }
+
+/// "9:00 - 9:25"
+fn range(from: i64, to: i64) -> str needs { std.sys.Clock } fails { std.sys.IoError } {
+    "${hours(local(from)?.minute)} - ${hours(local(to)?.minute)}"
+}
+
+/// "9:05"
+fn hours(minute: i64) -> str { "${minute / 60}:${two(minute % 60)}" }
+
+pub fn run_views(sessions: [Session], t: Timer, now: i64) -> Vec<RunView>
+    needs { std.sys.Clock } fails { std.sys.IoError } {
+    let views: Vec<RunView> = []
+    for run in focus_runs(sessions, t, now) {
+        let rows: Vec<EntryRow> = []
+        for i in 0..run.entries.len() {
+            let e = run.entries[i]
+            let gap = if i == 0 { 0 } else { (e.started.ms - run.entries[i - 1].ended.ms + 30_000).div_floor(60_000) }
+            let minutes = "${if e.kind == .Partial { "Partial · " } else { "" }}${focus_minutes(e.seconds)} min"
+            rows.push(EntryRow { range: range(e.started.ms, e.ended.ms)?, minutes, gap })
+        }
+        let day = local(run.last())?.date
+        views.push(RunView {
+            id: run.entries[0].set.clone()
+            title: "${day.day()} ${day.label("%b")}, ${range(run.entries[0].started.ms, run.last())?}"
+            run: run.clone()
+            rows: move rows
+        })
+    }
+    views
+}
+
+/// "2 completed loops · 1 break · 1 pause"
+fn RunView.counts(view: RunView) -> str {
+    let text = plural(view.run.count(.Focus), "completed loop")
+    for (part, name) in [(Part.Break, "break"), (.Pause, "pause")] {
+        let n = view.run.count(part)
+        if n > 0 { text = "$text · ${plural(n, name)}" }
+    }
+    text
+}

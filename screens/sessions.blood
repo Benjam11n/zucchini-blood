@@ -1,0 +1,105 @@
+namespace zucchini
+
+/// The last runs of the timer, newest first.
+fn sessions_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    let inner = w - CARD_PAD * 2.0
+    let shape = card(mut v, p)
+    let p = p.in_card()
+    v.col("sessions", shape) { mut v =>
+        v.col("head", ui.Box { gap: 12.0 }) { mut v =>
+            line(mut v, "title", "Recent focus sessions", CARD_TITLE, p.text)
+            v.row("today", ui.Box { gap: 12.0 }) { mut v =>
+                line(mut v, "loops", "${plural(app.focus.loops, "completed loop")} today", BODY, p.muted_text)
+                line(mut v, "minutes", plural(app.focus.minutes, "focused minute"), BODY, p.muted_text)
+            }
+        }
+        if app.focus.runs.is_empty() { no_sessions(mut v, p) }
+        v.col("runs", ui.Box { gap: 12.0 }) { mut v =>
+            for run in app.focus.runs { run_card(mut v, run, app.focus.open.contains(run.id), inner, p) }
+        }
+    }
+}
+
+fn no_sessions(mut v: ui.View<Msg>, p: Palette) {
+    let style = v.style(ui.Style { border: .Some(ink(p.border)), border_w: 1.0, radius: 20.0, pad: ui.Insets.xy(16.0, 40.0) })
+    v.col("empty", ui.Box { style, gap: 4.0 }) { mut v =>
+        line_in(mut v, "text", "No completed focus sessions yet.", .Fill, BODY, p.muted_text, .Center)
+        line_in(mut v, "note", "Start a timer above to begin your first session.", .Fill, SMALL, p.mix(p.muted_text, 0.6), .Center)
+    }
+}
+
+fn run_card(mut v: ui.View<Msg>, view: RunView, open: bool, w: f32, p: Palette) {
+    let run = view.run
+    let fill = p.mix(p.muted, 0.2)
+    let style = v.style(ui.Style {
+        bg: .Some(ink(fill))
+        border: .Some(ink(p.mix(p.border, 0.6)))
+        border_w: 1.0
+        radius: 14.0
+        pad: ui.Insets.all(17.0)
+    })
+    let p = p.on(fill)
+    v.col("run-${view.id}", ui.Box { style, gap: 16.0 }) { mut v =>
+        v.row("head", ui.Box { gap: 12.0, align: .Start }) { mut v =>
+            v.col("titles", ui.Box { gap: 4.0 }) { mut v =>
+                line(mut v, "title", view.title, BODY.cut(.Bold), p.text)
+                line(mut v, "span", "${run.span} min session window", SMALL, p.muted_text)
+            }
+            v.row("badges", ui.Box { w: .Hug, gap: 8.0 }) { mut v =>
+                let small = SMALL.cut(.Medium)
+                let minutes = plural(focus_minutes(run.seconds()), "focused minute")
+                pill(mut v, "minutes", minutes, small, 20.0, 9.0, .None, .Some(p.border), p.foreground)
+                if run.count(.Partial) > 0 {
+                    pill(mut v, "partial", "Interrupted", small, 20.0, 9.0, .None, .Some(p.mix(0xFE9A00, 0.4)), p.foreground)
+                }
+                if run.count(.Pause) > 0 { pill(mut v, "paused", "Paused", small, 20.0, 9.0, .None, .Some(p.border), p.foreground) }
+            }
+        }
+        run_timeline(mut v, run, w - 34.0, p)
+        v.row("foot", ui.Box { justify: .SpaceBetween, align: .Center }) { mut v =>
+            line(mut v, "counts", view.counts(), SMALL, p.muted_text)
+            let look = Look { variant: .Outline, size: .Small, icon: .Some(.ChevronDown), trailing: true }
+            button(mut v, "details", if open { "Hide details" } else { "Show details" }, look, p, .ToggleRun(view.id.clone()))
+        }
+        if open { v.col("entries", ui.Box { gap: 8.0 }) { mut v => for i in 0..view.rows.len() { entry_row(mut v, i, view.rows[i], p) } } }
+    }
+}
+
+fn run_timeline(mut v: ui.View<Msg>, run: FocusRun, w: f32, p: Palette) {
+    let style = v.style(ui.Style { bg: .Some(ink(p.mix(p.muted, 0.7))), radius: 6.0, clip_children: true })
+    let scale = w / run.span.to_f32()
+    v.stack("timeline", ui.Box { style, h: .Fixed { pt: 12.0 } }) { mut v =>
+        for s in run.segments {
+            let color = match s.part {
+                .Focus => p.mix(p.primary, 0.85)
+                .Partial => p.mix(p.primary, 0.45)
+                .Pause => p.mix(0x90A1B9, 0.7)
+                .Break => p.mix(AMBER, 0.8)
+            }
+            let start = s.start.to_f32() / 60_000.0
+            let at = ui.Rect.new(start * scale, 0.0, std.num.max(s.minutes.to_f32() * scale, 4.0), 12.0)
+            let _ = v.paint_rect(ui.PaintRect { at, fill: ink(color), radius: 6.0 })
+        }
+    }
+}
+
+fn entry_row(mut v: ui.View<Msg>, i: u64, row: EntryRow, p: Palette) {
+    let fill = p.mix(p.background, 0.7)
+    let style = v.style(ui.Style {
+        bg: .Some(ink(fill))
+        border: .Some(ink(p.mix(p.border, 0.5)))
+        border_w: 1.0
+        radius: 14.0
+        pad: ui.Insets.xy(13.0, 9.0)
+    })
+    let p = p.on(fill)
+    v.row("entry$i", ui.Box { style, gap: 8.0, align: .Center }) { mut v =>
+        glyph(mut v, "clock", .Clock3, 16.0, p.mix(p.primary, 0.8))
+        line_in(mut v, "range", row.range, .Fill, BODY, p.text)
+        line(mut v, "minutes", row.minutes, SMALL, p.muted_text)
+        if row.gap > 0 {
+            glyph(mut v, "pause", .PauseCircle, 14.0, p.muted_text)
+            line(mut v, "gap", "${row.gap}m gap", SMALL, p.muted_text)
+        }
+    }
+}

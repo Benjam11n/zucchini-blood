@@ -1,0 +1,58 @@
+namespace zucchini
+
+fn pomodoro_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    let note = "Adjust timer lengths and review global keyboard shortcuts."
+    settings_card(mut v, .TimerReset, "Pomodoro", note, .None, p) { mut v =>
+        let p = p.in_card()
+        let inner = w - CARD_PAD * 2.0
+        for fault in app.prefs.shortcut_faults {
+            paragraph(mut v, fault, fault, inner, BODY, if p.dark { AMBER_LIGHT } else { 0xBB4D00 })
+        }
+        pomodoro_fields(app, mut v, inner, p)
+    }
+}
+
+/// The lengths of a Pomodoro set and the shortcuts of the timer.
+fn pomodoro_fields(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    v.col("fields", ui.Box { gap: 4.0 }) { mut v =>
+        length_row(app, mut v, .Focus, "Default duration for each focus session in the set.", w, p)
+        length_row(app, mut v, .ShortRest, "Duration for the standard break between focus sessions.", w, p)
+        length_row(app, mut v, .LongRest, "Duration for the recovery break after a full pomodoro set.", w, p)
+        let wrong = app.problem(.Cycles)
+        let note = "Completed focus sessions before switching to a long break."
+        setting_row(mut v, "cycles", "Long break after", note, wrong, 80.0, w, p) { mut v =>
+            number_box(app, mut v, "Long break after", .Cycles, wrong.is_some(), p)
+        }
+        shortcut_row(app, mut v, false, w, p)
+        shortcut_row(app, mut v, true, w, p)
+    }
+}
+
+fn length_row(app: App, mut v: ui.View<Msg>, which: Length, note: str, w: f32, p: Palette) {
+    let field: Field = match which { .Focus => .Focus, .ShortRest => .ShortRest, .LongRest => .LongRest }
+    setting_row(mut v, which.label(), which.label(), note, app.problem(field), 148.0, w, p) { mut v =>
+        duration_input(app, mut v, "length", which, BODY, 64.0, 8.0, false, p)
+    }
+}
+
+/// The global shortcut that resets the timer, or the one that starts and pauses it.
+fn shortcut_row(app: App, mut v: ui.View<Msg>, resets: bool, w: f32, p: Palette) {
+    let s = app.settings
+    let field: Field = if resets { .ResetShortcut } else { .ToggleShortcut }
+    let (key, label, text) = if resets { ("reset", "Global reset shortcut", s.reset_shortcut.clone()) }
+        else { ("toggle", "Global start/pause/resume shortcut", s.toggle_shortcut.clone()) }
+    let first = if resets { Settings {}.reset_shortcut } else { Settings {}.toggle_shortcut }
+    let note = if resets { "Enter an accelerator like $first." }
+        else { "Uses standard system modifiers only. Globe/Fn is not supported." }
+    let wrong = app.problem(field)
+    setting_row(mut v, key, label, note, wrong, 220.0, w, p) { mut v =>
+        let shape = input_box(mut v, text, .Fixed { pt: 160.0 }, p, wrong.is_some())
+        v.field("shortcut", label, text, shape) { move text => .Change(s.with_shortcut(resets, text)) }
+        button(mut v, "reset", "Reset", Look { variant: .Ghost, size: .Small }, p, .Change(s.with_shortcut(resets, first)))
+    }
+}
+
+fn Settings.with_shortcut(s: Settings, resets: bool, text: str) -> Settings {
+    if resets { Settings { reset_shortcut: text.clone(), ..s.clone() } }
+    else { Settings { toggle_shortcut: text.clone(), ..s.clone() } }
+}

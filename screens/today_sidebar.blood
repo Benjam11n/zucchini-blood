@@ -12,7 +12,7 @@ fn draw_today_sidebar(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
                     line(mut v, "done", "${score.done} of ${score.total} complete", SMALL, p.muted_text)
                 }
                 let look = Look { variant: .Ghost, size: .Tiny, icon: .Some(.MoreHorizontal) }
-                icon_button(mut v, "options", "Open today options", look, p, .DayMenu(!app.day_menu))
+                icon_button(mut v, "options", "Open today options", look, p, .Toggle(.Day))
             }
             if day.status is .Some(excuse) { excuse_banner(mut v, excuse, p) }
             v.row("rings", ui.Box { justify: .Center, pad: ui.Insets.xy(0.0, 4.0) }) { mut v =>

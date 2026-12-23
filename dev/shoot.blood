@@ -27,11 +27,32 @@ fn shoot_pages(folder: str, dark: bool) needs { sql.Db, std.sys.Clock, zucchini.
     zucchini.settle_days(at.date)?
     let settings = zucchini.load_settings()?
     settings.theme = if dark { zucchini.Theme.Dark } else { .Light }
-    let app = zucchini.App { at, settings, board: zucchini.board(at.date)? }
+    let app = zucchini.App.new(at, settings, zucchini.board(at.date)?, zucchini.load_timer(settings.plan)?)
+    app.focus.reload(at)?
     app.cursor = app.board.rows().get_cloned(0)
     let prefix = if dark { "dark" } else { "light" }
+    for (tab, name, h) in [
+        (zucchini.Tab.Habits, "SettingsHabits", 1969.0f32), (.Pomodoro, "SettingsPomodoro", 792.0), (.Appearance, "SettingsAppearance", 792.0),
+    ] {
+        app.page = .Settings
+        app.prefs.tab = tab
+        let _ = shoot(app, 1080.0, h, "$folder/$prefix-$name.png")
+    }
+    app.prefs.tab = .General
+    app.page = .Today
+    for (dialog, name) in [
+        (zucchini.Dialog.Habits, "ManageOpen"), (.Features(0), "Highlights"), (.Pomodoro, "PomodoroDialog"), (.ClearData, "Clear"),
+    ] {
+        app.dialog = .Some(dialog.clone())
+        app.editor.open = .Some(app.board.today.habits[0].id)
+        app.editor.name = app.board.today.habits[0].name.clone()
+        let _ = shoot(app, 1080.0, 792.0, "$folder/$prefix-$name.png")
+    }
+    app.dialog = .None
+    app.editor.open = .None
     for page in zucchini.pages() {
         app.page = page
-        let _ = shoot(app, 1080.0, 792.0, "$folder/$prefix-${page.label()}.png")
+        let h: f32 = match page { .Focus => 1600.0, .History | .Insights | .Settings => 1250.0, _ => 792.0 }
+        let _ = shoot(app, 1080.0, h, "$folder/$prefix-${page.label()}.png")
     }
 }

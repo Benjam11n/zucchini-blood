@@ -22,14 +22,15 @@ fn list_card(mut v: ui.View<Msg>, key: str, head: ListHead, w: f32, p: Palette, 
             v.col("titles", ui.Box { gap: 4.0 }) { mut v =>
                 v.row("title", ui.Box { gap: 8.0, align: .Center }) { mut v =>
                     glyph(mut v, "icon", head.icon, 20.0, p.primary)
-                    line_in(mut v, "text", head.title, .Fill, CARD_TITLE, p.text)
+                    let line = if head.note.is_empty() { 24.0 } else { CARD_TITLE.line }
+                    line_in(mut v, "text", head.title, .Fill, Type { line, ..CARD_TITLE }, p.text)
                 }
                 if !head.note.is_empty() { line(mut v, "note", head.note, BODY, p.muted_text) }
             }
             v.col("side", ui.Box { w: .Hug, gap: 8.0, align: .End }) { mut v =>
                 if head.action is .Some(label) {
                     let look = Look { variant: .Outline, size: .Small, icon: .Some(.Settings2) }
-                    button(mut v, "action", label, look, p, .Manage)
+                    button(mut v, "action", label, look, p, .Show(.Habits))
                 }
                 if head.total > 0 { line(mut v, "count", "${head.done}/${head.total}", SMALL.cut(.RegularFigures), p.muted_text) }
             }
@@ -106,6 +107,6 @@ fn empty_box(mut v: ui.View<Msg>, text: str, p: Palette, action: |mut ui.View<Ms
 
 fn no_habits(mut v: ui.View<Msg>, p: Palette) {
     empty_box(mut v, "No daily habits yet. Create one to start building momentum.", p) { mut v =>
-        button(mut v, "create", "Create your first habit", Look { variant: .Outline, size: .Small, icon: .Some(.Plus) }, p, .Manage)
+        button(mut v, "create", "Create your first habit", Look { variant: .Outline, size: .Small, icon: .Some(.Plus) }, p, .Show(.Habits))
     }
 }

@@ -1,0 +1,178 @@
+namespace zucchini
+
+fn preset_colors() -> [u32; 12] {
+    [0xFF2D55, 0xFF3B30, 0xFF9500, 0xFFCC00, 0x78C500, 0x34C759, 0x04C7DD, 0x007AFF, 0x5856D6, 0xAF52DE, 0xA2845E, 0x8E8E93]
+}
+
+fn category_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    let s = app.settings
+    let base = Settings {}
+    let plain = Settings {
+        nutrition: base.nutrition.clone(), productivity: base.productivity.clone(), fitness: base.fitness.clone(), ..s.clone()
+    }
+    let reset = SettingsAction {
+        label: "Reset to defaults"
+        look: Look { variant: .Ghost, size: .Small, icon: .Some(.RotateCcw) }
+        msg: .Change(plain)
+    }
+    settings_card(mut v, .Tags, "Categories", "Rename categories and update their icons and colors.", .Some(reset), p) { mut v =>
+        let p = p.in_card()
+        v.row("content", ui.Box { gap: 24.0, align: .Center }) { mut v =>
+            activity_rings(mut v, "rings", 160.0, Rings { scores: [Score { done: 3, total: 4 }; 3] }, s, p)
+            v.col("items", ui.Box { gap: 16.0 }) { mut v =>
+                for c in categories() { category_item(app, mut v, c, w - CARD_PAD * 2.0 - 184.0, p) }
+                for c in categories() {
+                    if app.problem(.Label(c)) is .Some(text) { line(mut v, "wrong-${c.name()}", text, BODY, p.destructive) }
+                }
+            }
+        }
+    }
+}
+
+/// The settings with another look for one category.
+fn Settings.styled(s: Settings, c: Category, move style: CategoryStyle) -> Settings {
+    let next = s.clone()
+    next.restyle(c, move style)
+    next
+}
+
+fn category_item(app: App, mut v: ui.View<Msg>, c: Category, w: f32, p: Palette) {
+    let s = app.settings
+    let look = s.style(c)
+    let accent = readable(look.color)
+    let open = app.prefs.panels[c.index()]
+    let fill = p.mix(p.muted, 0.25)
+    let style = v.style(ui.Style {
+        bg: .Some(ink(fill)), border: .Some(ink(p.mix(p.border, 0.6))), border_w: 1.0, radius: 14.0, pad: ui.Insets.xy(17.0, 13.0)
+    })
+    let p = p.on(fill)
+    v.col(c.name(), ui.Box { style, gap: 16.0 }) { mut v =>
+        v.row("line", ui.Box { gap: 16.0, align: .Center }) { mut v =>
+            let round = v.style(ui.Style { bg: .Some(ink(p.mix(look.color, 32.0 / 255.0))), border: .Some(ink(look.color)), border_w: 1.0, radius: 20.0 })
+            v.row("color", ui.Box { style: round, w: .Fixed { pt: 40.0 }, h: .Fixed { pt: 40.0 }, align: .Center, justify: .Center }) { mut v =>
+                glyph(mut v, "icon", look.icon, 20.0, accent)
+            }
+            v.on_click(.PickColor(c))
+            v.describe(0, "Change ${look.label} color")
+            v.col("name", ui.Box { gap: 6.0 }) { mut v =>
+                let shape = quiet_box(mut v, p)
+                v.field("box", "Category name", look.label, shape) { move label =>
+                    .Change(s.styled(c, CategoryStyle { label, ..look.clone() }))
+                }
+                v.row("panels", ui.Box { gap: 8.0 }) { mut v =>
+                    panel_button(mut v, "color", hex(look.color), .Color, c, open, p) { mut v => swatch(mut v, look.color, p) }
+                    panel_button(mut v, "icon", icon_label(look.icon), .Icon, c, open, p) { mut v =>
+                        glyph(mut v, "icon", look.icon, 16.0, accent)
+                    }
+                }
+            }
+            let again = Look { variant: .Ghost, size: .Small, icon: .Some(.RotateCcw), color: .Some(p.muted_text) }
+            icon_button(mut v, "reset", "Reset ${look.label} to defaults", again, p, .Change(s.styled(c, Settings {}.style(c))))
+        }
+        match open {
+            .Some(.Color) => color_panel(app, mut v, c, w - 34.0, p)
+            .Some(.Icon) => icon_panel(app, mut v, c, w - 34.0, p)
+            .None => {}
+        }
+    }
+}
+
+/// A text box that looks like plain text until it is used.
+fn quiet_box(mut v: ui.View<Msg>, p: Palette) -> ui.FieldSpec {
+    let t = LARGE.cut(.Medium)
+    let fill = if p.dark { p.mix(p.input, 0.3) } else { p.surface }
+    let style = ui.Style {
+        bg: .Some(ink(fill)), pressed_bg: .Some(ink(p.background)), border: .Some(ink(fill)), pressed_border: .Some(ink(p.border))
+        border_w: 1.0, radius: 16.0, caret_ink: .Some(ink(p.text)), pad: field_pad(BODY, 1.0, 32.0), ..BODY.cut(t.face).style(p.text)
+    }
+    ui.FieldSpec { h: .Fixed { pt: 32.0 }, style: v.style(style) }
+}
+
+fn swatch(mut v: ui.View<Msg>, color: u32, p: Palette) {
+    let style = v.style(ui.Style { bg: .Some(ink(color)), border: .Some(ink(over(color, p.foreground, 0.3))), border_w: 1.0, radius: 8.0 })
+    v.rect("swatch", ui.Box { style, w: .Fixed { pt: 16.0 }, h: .Fixed { pt: 16.0 } })
+    v.decorative()
+}
+
+@inline
+fn panel_button(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    panel: Panel,
+    c: Category,
+    open: Option<Panel>,
+    p: Palette,
+    mark: |mut ui.View<Msg>| -> (),
+) {
+    let fill = if p.dark { p.mix(p.input, 0.3) } else { p.background }
+    let style = v.style(ui.Style {
+        bg: .Some(ink(fill)), hover_bg: .Some(ink(if p.dark { p.mix(p.input, 0.5) } else { p.muted }))
+        border: .Some(ink(p.pick(p.border, p.input))), border_w: 1.0, radius: 16.0, pad: ui.Insets.xy(11.0, 0.0)
+    })
+    v.row(key, ui.Box { style, w: .Hug, h: .Fixed { pt: 32.0 }, gap: 6.0, align: .Center }) { mut v =>
+        mark(mut v)
+        line(mut v, "label", label, BODY.cut(.Medium), p.text)
+        glyph(mut v, "more", .ChevronDown, 16.0, p.text)
+    }
+    v.on_click(.Pick(c, panel))
+    v.describe(if open == .Some(panel) { ui.EXPANDED } else { 0 }, label)
+}
+
+/// The box around the choices for a color or icon.
+fn panel_box(mut v: ui.View<Msg>, p: Palette) -> ui.Box {
+    let style = v.style(ui.Style {
+        bg: .Some(ink(p.mix(p.background, 0.7))), border: .Some(ink(p.mix(p.border, 0.6))), border_w: 1.0
+        radius: 14.0, pad: ui.Insets.all(13.0)
+    })
+    ui.Box { style }
+}
+
+fn columns_in(w: f32, side: f32, gap: f32) -> u64 { std.num.max(((w - 26.0 + gap) / (side + gap)).to_u64(), 1u64) }
+
+fn color_panel(app: App, mut v: ui.View<Msg>, c: Category, w: f32, p: Palette) {
+    let s = app.settings
+    let look = s.style(c)
+    let shape = panel_box(mut v, p)
+    let tracks: Vec<ui.GridTrack> = [ui.GridTrack.Fixed { pt: 32.0 } for _ in 0..columns_in(w, 32.0, 8.0)]
+    v.grid("colors", ui.Box { gap: 8.0, ..shape }, tracks) { mut v =>
+        for color in preset_colors() {
+            let on = color == look.color
+            let style = v.style(ui.Style { bg: .Some(ink(color)), border: .Some(ink(if on { p.foreground } else { color })), border_w: 2.0, radius: 16.0 })
+            v.rect(hex(color), ui.Box { style, w: .Fixed { pt: 32.0 }, h: .Fixed { pt: 32.0 } })
+            v.on_click(.Change(s.styled(c, CategoryStyle { color, ..look.clone() })))
+            v.describe(if on { ui.SELECTED } else { 0 }, "Set ${look.label} color to ${hex(color)}")
+        }
+        let style = v.style(ui.Style { border: .Some(ink(p.mix(p.muted_text, 0.5))), hover_border: .Some(ink(p.foreground)), border_w: 2.0, radius: 16.0 })
+        v.row("custom", ui.Box { style, w: .Fixed { pt: 32.0 }, h: .Fixed { pt: 32.0 }, align: .Center, justify: .Center }) { mut v =>
+            line(mut v, "plus", "+", BODY, p.muted_text)
+        }
+        v.on_click(.PickColor(c))
+        v.describe(0, "Custom color")
+    }
+}
+
+fn icon_panel(app: App, mut v: ui.View<Msg>, c: Category, w: f32, p: Palette) {
+    let s = app.settings
+    let look = s.style(c)
+    let shape = panel_box(mut v, p)
+    let tracks: Vec<ui.GridTrack> = [ui.GridTrack.Fixed { pt: 36.0 } for _ in 0..columns_in(w, 36.0, 6.0)]
+    v.grid("icons", ui.Box { gap: 6.0, ..shape }, tracks) { mut v =>
+        for icon in category_icons() {
+            let on = icon == look.icon
+            let style = v.style(ui.Style {
+                bg: if on { .Some(ink(p.mix(look.color, 24.0 / 255.0))) } else { .None }
+                border: .Some(ink(if on { look.color } else { p.mix(p.border, 0.6) }))
+                hover_border: .Some(ink(if on { look.color } else { p.border }))
+                border_w: 1.0
+                radius: 14.0
+            })
+            let side: ui.Sizing = .Fixed { pt: 36.0 }
+            v.row(icon_label(icon), ui.Box { style, w: side, h: side, align: .Center, justify: .Center }) { mut v =>
+                glyph(mut v, "icon", icon, 20.0, if on { readable(look.color) } else { p.muted_text })
+            }
+            v.on_click(.Change(s.styled(c, CategoryStyle { icon, ..look.clone() })))
+            v.describe(if on { ui.SELECTED } else { 0 }, "Use ${icon_label(icon)} icon for ${look.label}")
+        }
+    }
+}

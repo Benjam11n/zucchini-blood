@@ -1,0 +1,59 @@
+namespace zucchini
+
+struct Feature { picture: Picture, eyebrow: str, title: str, text: str }
+
+fn features() -> [Feature; 4] {
+    [
+        Feature {
+            picture: .Habits, eyebrow: "TODAY", title: "Habit-level progress"
+            text: "Track each habit on its own, including individual streaks."
+        }
+        Feature {
+            picture: .Streaks, eyebrow: "STREAKS", title: "Streak freezes"
+            text: "Earn freezes on 7-day and 30-day streak milestones."
+        }
+        Feature {
+            picture: .Focus, eyebrow: "POMODORO", title: "Focus rhythm"
+            text: "Customize focus blocks, short breaks, long breaks, and cycles."
+        }
+        Feature {
+            picture: .Reminders, eyebrow: "REMINDERS", title: "Gentle reminders"
+            text: "Set daily reminders, snooze timing, and wind-down defaults."
+        }
+    ]
+}
+
+/// A tour of the app, one picture at a time.
+fn features_dialog(app: App, at: u64, mut v: ui.View<Msg>, p: Palette) {
+    let all = features()
+    let f = all[at]
+    let head = DialogHead { title: "Feature highlights", widest: 460.0 }
+    let w = std.num.min(v.vp().w * 0.92, head.widest) - 50.0
+    dialog(mut v, "features", head, p, .CloseDialog) { mut v =>
+        v.col("body", ui.Box { gap: 12.0 }) { mut v =>
+            let line_color = p.mix(p.foreground, 0.1)
+            let style = v.style(ui.Style {
+                bg: .Some(ink(p.card)), border: .Some(ink(line_color)), border_w: 1.0, radius: 14.0, clip_children: true
+                pad: ui.Insets.all(1.0)
+            })
+            v.col("card", ui.Box { style }) { mut v =>
+                let p = p.in_card()
+                draw_picture(mut v, "picture", f.picture, w - 2.0, 0.0, app.art)
+                separator(mut v, "line", line_color)
+                v.col("text", ui.Box { gap: 4.0, pad: ui.Insets.all(14.0) }) { mut v =>
+                    line(mut v, "eyebrow", f.eyebrow, Type { size: 10.4, line: 15.6, face: .BoldWidest }, p.muted_text)
+                    line(mut v, "title", f.title, LARGE.cut(.Bold), p.text)
+                    paragraph(mut v, "about", f.text, w - 30.0, BODY, p.muted_text)
+                }
+            }
+            v.row("steps", ui.Box { align: .Center, justify: .SpaceBetween }) { mut v =>
+                let look = Look { variant: .Outline, size: .Small }
+                let back = Look { icon: .Some(.ChevronLeft), disabled: at == 0, ..look }
+                icon_button(mut v, "back", "Previous feature", back, p, .Show(.Features(if at > 0 { at - 1 } else { 0 })))
+                line(mut v, "at", "${at + 1} of ${all.len()}", SMALL.cut(.RegularFigures), p.muted_text)
+                let next = Look { icon: .Some(.ChevronRight), disabled: at + 1 == all.len(), ..look }
+                icon_button(mut v, "next", "Next feature", next, p, .Show(.Features(std.num.min(at + 1, all.len() - 1))))
+            }
+        }
+    }
+}

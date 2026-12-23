@@ -1,0 +1,110 @@
+namespace zucchini
+
+@derive(Copy, Eq)
+pub enum Length { Focus, ShortRest, LongRest }
+
+pub fn Length.label(length: Length) -> str {
+    match length { .Focus => "Focus duration", .ShortRest => "Short break", .LongRest => "Long break" }
+}
+
+fn Plan.length(plan: Plan, which: Length) -> i64 {
+    match which { .Focus => plan.focus, .ShortRest => plan.short_rest, .LongRest => plan.long_rest }
+}
+
+/// A setting that is typed as text. It only changes once the user is done with its box.
+@derive(Copy, Eq)
+pub enum Box { Minutes(Length), Seconds(Length), Cycles, Snooze, ReminderTime, WindDownTime }
+
+/// What is in the one box being typed in.
+@derive(Eq)
+pub struct Typing { place: Box, text: str }
+
+pub fn Settings.text(s: Settings, place: Box) -> str {
+    match place {
+        .Minutes(which) => two(s.plan.length(which) / 60)
+        .Seconds(which) => two(s.plan.length(which) % 60)
+        .Cycles => "${s.plan.cycles}"
+        .Snooze => "${s.snooze}"
+        .ReminderTime => clock(s.reminder_time)
+        .WindDownTime => clock(s.wind_down_time)
+    }
+}
+
+/// The settings with a typed text applied. A text that makes no sense changes nothing.
+pub fn Settings.typed(s: Settings, typing: Typing) -> Settings {
+    let next = s.clone()
+    let number = number(typing.text)
+    match typing.place {
+        .Minutes(which) => next.plan.stretch(which, (number ?? 0) * 60 + s.plan.length(which) % 60)
+        .Seconds(which) => next.plan.stretch(which, s.plan.length(which) / 60 * 60 + std.num.min(number ?? 0, 59))
+        .Cycles => next.plan.cycles = number ?? s.plan.cycles
+        .Snooze => next.snooze = number ?? s.snooze
+        .ReminderTime => next.reminder_time = read_clock(typing.text) ?? s.reminder_time
+        .WindDownTime => next.wind_down_time = read_clock(typing.text) ?? s.wind_down_time
+    }
+    next
+}
+
+fn Plan.stretch(mut plan: Plan, which: Length, seconds: i64) {
+    let seconds = std.num.clamp(seconds, 1i64, 3600i64)
+    match which {
+        .Focus => plan.focus = seconds
+        .ShortRest => plan.short_rest = seconds
+        .LongRest => plan.long_rest = seconds
+    }
+}
+
+fn number(text: str) -> Option<i64> {
+    let n: Option<i64> = try std.num.parse_i64(text.trim())
+    n
+}
+
+fn colon_in(text: str) -> Option<u64> {
+    for i in 0..text.len() { if text.byte(i) == 58 { return .Some(i) } }
+    .None
+}
+
+/// The first `most` digits of a text.
+pub fn digits(text: str, most: u64) -> str {
+    let out = ""
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        if b >= 48 && b <= 57 && out.len() < most { out = "$out${text[i..i + 1]}" }
+    }
+    out
+}
+
+/// "08:30 PM"
+pub fn clock(minute: i64) -> str {
+    let hour = minute / 60
+    "${two((hour + 11) % 12 + 1)}:${two(minute % 60)} ${if hour < 12 { "AM" } else { "PM" }}"
+}
+
+/// Reads "20:30", "8:30 pm" or "8 pm" as minutes after midnight.
+pub fn read_clock(text: str) -> Option<i64> {
+    let text = lower(text.trim())
+    let morning = text.contains("a")
+    let evening = text.contains("p")
+    let colon = colon_in(text)
+    let hour = number(digits(if colon is .Some(at) { text[0..at] } else { text }, 2)) ?? 24
+    let minute = if colon is .Some(at) { number(digits(text[at..text.len()], 2)) ?? 60 } else { 0 }
+    if minute > 59 || hour > 23 { return .None }
+    if !morning && !evening { return .Some(hour * 60 + minute) }
+    if hour < 1 || hour > 12 { return .None }
+    .Some((hour % 12 + if evening { 12 } else { 0 }) * 60 + minute)
+}
+
+test "a time can be typed the way people write it" {
+    assert clock(1230) == "08:30 PM" && clock(0) == "12:00 AM" && clock(725) == "12:05 PM"
+    for text in ["08:30 PM", "20:30", " 8:30pm "] { assert read_clock(text) == .Some(1230) }
+    assert read_clock("8 pm") == .Some(1200) && read_clock("12:05 am") == .Some(5)
+    for text in ["", "24:00", "13:00 pm", "8:75", "noon"] { assert read_clock(text).is_none() }
+}
+
+test "typed lengths stay between a second and an hour" {
+    let s = Settings {}
+    assert s.typed(Typing { place: .Minutes(.Focus), text: "90" }).plan.focus == 3600
+    assert s.typed(Typing { place: .Seconds(.Focus), text: "75" }).plan.focus == 2759
+    assert s.typed(Typing { place: .Minutes(.ShortRest), text: "" }).plan.short_rest == 1
+    assert s.typed(Typing { place: .Cycles, text: "x" }) == s
+}

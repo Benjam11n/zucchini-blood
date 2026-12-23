@@ -44,11 +44,77 @@ pub fn board(day: Date) -> Board needs { sql.Db } fails { sql.Error } {
     Board { goals: progress_on(goals()?, day)?, steps: steps(day)?, recent: move recent, today: move today }
 }
 
+/// The focus timer and what it recorded lately.
+pub struct FocusState {
+    timer: Timer = Timer {}
+    runs: Vec<RunView> = []
+    /// Completed blocks and minutes of focus today.
+    loops: i64 = 0
+    minutes: i64 = 0
+    /// The runs whose details show.
+    open: Vec<str> = []
+    fault: bool = false
+    widget: bool = false
+}
+
+/// What the habit manager is in the middle of.
+pub struct HabitEditor {
+    draft: HabitDraft = HabitDraft {}
+    /// The habit that was just added.
+    added: str = ""
+    /// The habit whose details show, and its name while it is typed.
+    open: Option<i64> = .None
+    name: str = ""
+    drag: Option<Drag> = .None
+}
+
+/// A habit that is being dragged some rows down, or up.
+@derive(Copy)
+pub struct Drag { habit: i64, by: i64 }
+
+pub struct Undo { text: str, command: Command }
+
+/// The settings on screen, which save themselves shortly after a change.
+pub struct Preferences {
+    tab: Tab = .General
+    saved: Settings
+    failed: bool = false
+    panels: [Option<Panel>; 3] = [.None; 3]
+    /// Minutes typed for the weekly and the monthly focus goal.
+    weekly: Option<str> = .None
+    monthly: Option<str> = .None
+    /// What the last action on the data led to, and whether that is an error.
+    result: Option<(str, bool)> = .None
+    shortcut_faults: Vec<str> = []
+}
+
+pub struct HistoryState {
+    reviewing: bool = false
+    /// The day shown beside the page. Its month is the one listed.
+    date: Date
+    years: Vec<i64> = []
+    /// The tracked days of the year of `date`, newest first.
+    days: Vec<PastDay> = []
+    cells: Vec<Cell> = []
+    /// How far the year is scrolled to the right.
+    pan: f32 = 0.0
+    weeks: Vec<WeekScore> = []
+    review: Option<Review> = .None
+}
+
+pub struct Toast { id: i64, title: str, body: str, picture: Picture }
+
 pub struct App {
     at: Moment
     settings: Settings
     board: Board
     page: Page = .Today
+    dialog: Option<Dialog> = .None
+    menu: Option<Menu> = .None
+    /// The button that was clicked once and waits for a second click.
+    armed: str = ""
+    typing: Option<Typing> = .None
+    undo: Option<Undo> = .None
     /// The past day opened from the days at the top of Today.
     past: Option<DayDetail> = .None
     /// The row of Today that the arrow keys start from.
@@ -56,22 +122,71 @@ pub struct App {
     /// Whether the cursor shows, which it does until the pointer is used.
     pointing: bool = false
     hovered: Option<Row> = .None
-    day_menu: bool = false
+    focus: FocusState = FocusState {}
+    /// The wind-down step whose name is being edited, and the new name.
+    renaming: Option<(i64, str)> = .None
+    new_step: str = ""
+    editor: HabitEditor = HabitEditor {}
+    prefs: Preferences
+    range: i64 = 30
+    insights: Option<Insights> = .None
+    history: HistoryState
+    /// A finished week whose review the user has not seen.
+    fresh_review: Option<Period> = .None
+    toasts: Vec<Toast> = []
+    /// The number of the running celebration, and when it started.
+    party: Option<(i64, u64)> = .None
+    /// Whether macOS itself is dark.
+    night: bool = true
     art: Art = Art {}
 }
 
-pub enum Msg {
-    Open(Page)
-    Do(Command)
-    OpenDay(Date)
-    CloseDay
-    DayMenu(bool)
-    Move { back: bool, unfinished: bool }
-    Act
-    Subtract
-    Manage
-    ShowFeatures
+pub fn App.new(at: Moment, settings: Settings, board: Board, timer: Timer) -> App {
+    App {
+        at
+        settings: settings.clone()
+        board: board.clone()
+        prefs: Preferences { saved: settings.clone() }
+        history: HistoryState { date: at.date }
+        focus: FocusState { timer: timer.clone() }
+    }
+}
+
+pub fn App.palette(app: App) -> Palette {
+    let dark = match app.settings.theme { .Dark => true, .Light => false, .System => app.night }
+    if dark { DARK } else { LIGHT }
+}
+
+/// The text in a box: what is being typed in it, or else its setting.
+pub fn App.text(app: App, place: Box) -> str {
+    if app.typing is .Some(typing) && typing.place == place { typing.text.clone() } else { app.settings.text(place) }
+}
+
+/// What is wrong with a setting.
+pub fn App.problem(app: App, field: Field) -> Option<str> {
+    for p in app.settings.problems() { if p.field == field { return .Some(p.text.clone()) } }
+    .None
+}
+
+pub fn HistoryState.month(h: HistoryState) -> Vec<PastDay> {
+    let first = h.shown().first()
+    [d for d in h.days if d.summary.date.first() == first]
+}
+
+/// The date the column beside History is about.
+pub fn HistoryState.shown(h: HistoryState) -> Date {
+    if h.reviewing { if h.review is .Some(r) { return r.week.start } }
+    h.date
+}
+
+/// The day beside History: the chosen one, or the newest of its month.
+pub fn HistoryState.day(h: HistoryState) -> Option<PastDay> {
+    let days = h.month()
+    for d in days { if d.summary.date == h.shown() { return .Some(d) } }
+    if days.is_empty() { .None } else { .Some(days[0]) }
 }
 
 /// The row whose keys are explained: the one under the pointer, or else the cursor.
-pub fn App.hint_row(app: App) -> Option<Row> { if app.hovered.is_some() { app.hovered } else if app.pointing { .None } else { app.cursor } }
+pub fn App.hint_row(app: App) -> Option<Row> {
+    if app.hovered.is_some() { app.hovered } else if app.pointing { .None } else { app.cursor }
+}

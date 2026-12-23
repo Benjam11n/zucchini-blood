@@ -1,0 +1,47 @@
+namespace zucchini
+
+fn draw_wind_down(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    let steps = app.board.steps
+    let done = 0u64
+    for step in steps { if step.done { done += 1 } }
+    let head = ListHead { title: "Wind Down", icon: .MoonStar, done, total: steps.len() }
+    let inner = w - CARD_PAD * 2.0
+    list_card(mut v, "wind-down", head, w, p) { mut v =>
+        let p = p.in_card()
+        step_form(app, mut v, p)
+        if steps.is_empty() { empty_box(mut v, "No wind down actions yet.", p) { mut _v => } }
+        else {
+            v.col("steps", ui.Box { gap: 1.0 }) { mut v => for step in steps { step_row(app, mut v, step, inner, p) } }
+        }
+    }
+}
+
+fn step_form(app: App, mut v: ui.View<Msg>, p: Palette) {
+    v.row("form", ui.Box { gap: 12.0 }) { mut v =>
+        let shape = input_box(mut v, app.new_step, .Fill, p)
+        v.field("name", "Read a book...", app.new_step, shape) { move text => .NewStep(text) }
+        v.on_key(.Enter, ui.Mods {}, .AddStep)
+        let look = Look { icon: .Some(.Plus), disabled: app.new_step.trim().is_empty() }
+        button(mut v, "add", "Add action", look, p, .AddStep)
+    }
+}
+
+fn step_row(app: App, mut v: ui.View<Msg>, step: Step, w: f32, p: Palette) {
+    let key = "step${step.id}"
+    if app.renaming is .Some((id, name)) && id == step.id {
+        let shape = input_box(mut v, name, .Fill, p)
+        v.field(key, "Name of ${step.name}", name, shape) { move text => .RenameStep(id, text) }
+        v.on_key(.Enter, ui.Mods {}, .Settle)
+        return
+    }
+    let color = app.settings.productivity.color
+    let row = DailyRow { name: step.name.clone(), color, done: step.done, press: .Some(.Do(.ToggleStep(step.id))) }
+    let armed = app.armed == key
+    row.draw_with(mut v, key, w, if armed { 125.0 } else { 80.0 }, p) { mut v =>
+        let color = if step.done { p.mix(p.muted_text, 0.5) } else { p.text }
+        let edit = Look { variant: .Ghost, size: .Small, icon: .Some(.Pencil), glyph: .Some(14.0), color: .Some(color) }
+        icon_button(mut v, "edit", "Edit ${step.name}", edit, p, .RenameStep(step.id, step.name.clone()))
+        let next: Msg = if armed { .Do(.DeleteStep(step.id)) } else { .Arm(key.clone()) }
+        confirm_button(mut v, "delete", "Delete ${step.name}", .Archive, armed, p, move next)
+    }
+}

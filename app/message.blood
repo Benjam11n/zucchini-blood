@@ -1,0 +1,92 @@
+namespace zucchini
+
+/// Everything the user or the system can ask of the app.
+pub enum Msg {
+    Open(Page)
+    Do(Command)
+    Undo
+    Show(Dialog)
+    CloseDialog
+    Toggle(Menu)
+    CloseMenu
+    /// The first of two clicks on a button that needs both.
+    Arm(str)
+
+    // Today
+    OpenDay(Date)
+    CloseDay
+    Move { back: bool, unfinished: bool }
+    Act
+    Subtract
+
+    // Text that is read once the user is done with its box
+    Type(Typing)
+    Settle
+
+    // Focus
+    ToggleTimer
+    ResetTimer
+    SkipBreak
+    ShowWidget
+    HideWidget
+    ToggleRun(str)
+
+    // Wind down
+    NewStep(str)
+    AddStep
+    RenameStep(i64, str)
+
+    // Habit manager
+    Draft(HabitDraft)
+    AddHabit
+    Expand(i64)
+    RenameHabit(str)
+    SortHabits
+    Drag { habit: i64, by: i64, dropped: bool }
+
+    // Settings
+    OpenTab(Tab)
+    Change(Settings)
+    Pick(Category, Panel)
+    PickColor(Category)
+    TypeQuota(Frequency, str)
+    SaveQuota(Frequency)
+    ArchiveQuota(GoalProgress)
+    Data(DataAction)
+
+    // Insights and history
+    ShowRange(i64)
+    SeeReview(bool)
+    ShowMonth(Date)
+    SelectDate(Date)
+    PanGraph(f32)
+    ShowWeek(Period)
+    DismissReview
+
+    // From outside the window
+    Dismiss(i64)
+    Celebrated(i64)
+    Forget(i64)
+    Tick
+    Save
+    Signalled
+    Resized(ui.WindowInfo)
+    Close
+    WidgetMoved(ui.WindowInfo)
+}
+
+/// A backup to restore comes with the time it was last changed.
+pub enum Dialog { Habits, Pomodoro, Features(u64), ClearData, Restore(BackupPreview, str), HistoryDay }
+
+@derive(Copy, Eq)
+pub enum Menu { Day, Years }
+
+@derive(Copy, Eq)
+pub enum Tab { General, Habits, Pomodoro, Appearance }
+
+/// What is open below a category in the settings.
+@derive(Copy, Eq)
+pub enum Panel { Color, Icon }
+
+@derive(Copy, Eq)
+pub enum DataAction { OpenBackups, OpenFolder, ExportBackup, ExportCsv, RestoreLatest, ChooseBackup, Restore, Clear }

@@ -1,0 +1,19 @@
+namespace zucchini
+
+/// The dialog that is open, over everything else.
+fn draw_dialog(app: App, mut v: ui.View<Msg>, p: Palette) {
+    let .Some(open) = app.dialog else { return }
+    let w = std.num.min(v.vp().w * 0.92, 720.0) - 50.0
+    match open {
+        .Habits => dialog(mut v, "habits", DialogHead { title: "Manage habits", gap: 24.0 }, p, .CloseDialog) { mut v =>
+            habit_manager(app, mut v, w, p)
+        }
+        .Pomodoro => dialog(mut v, "pomodoro", DialogHead { title: "Pomodoro settings" }, p, .CloseDialog) { mut v =>
+            pomodoro_fields(app, mut v, w, p)
+        }
+        .Features(at) => features_dialog(app, at, mut v, p)
+        .ClearData => clear_dialog(mut v, p)
+        .Restore(preview, modified) => restore_dialog(app, preview, modified, mut v, p)
+        .HistoryDay => {}
+    }
+}
