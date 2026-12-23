@@ -1,0 +1,142 @@
+namespace zucchini
+
+/// The host owns SQLite pointers. Each handle is scoped by Database or a deferred finalize.
+pub extern service SQLite {
+    fn open(path: [u8], readonly: i32) -> u64 = "zdb_open"
+    fn close(db: u64) = "zdb_close"
+    fn error(db: u64) -> i32 = "zdb_error"
+    fn changes(db: u64) -> i64 = "zdb_changes"
+    fn script(db: u64, s: [u8]) -> i32 = "zdb_script"
+    fn prepare(db: u64, s: [u8]) -> u64 = "zdb_prepare"
+    fn finalize(stmt: u64) = "zdb_finalize"
+    fn parameters(stmt: u64) -> i32 = "zdb_parameters"
+    fn bind_null(stmt: u64, i: i32) -> i32 = "zdb_null"
+    fn bind_int(stmt: u64, i: i32, value: i64) -> i32 = "zdb_int"
+    fn bind_text(stmt: u64, i: i32, value: [u8]) -> i32 = "zdb_text"
+    fn step(stmt: u64) -> i32 = "zdb_step"
+    fn columns(stmt: u64) -> i32 = "zdb_columns"
+    fn kind(stmt: u64, i: i32) -> i32 = "zdb_kind"
+    fn read_int(stmt: u64, i: i32) -> i64 = "zdb_read_int"
+    fn read_text(stmt: u64, i: i32, name: i32, mut out: [u8]) -> i32 = "zdb_read_text"
+    fn snapshot(from_db: u64, into: u64) -> i32 = "zdb_snapshot"
+}
+
+fn checked(code: i32) fails { sql.Error } {
+    match code {
+        0 => ()
+        5 | 6 => fail .Busy
+        19 => fail .Constraint
+        1 => fail .Syntax { at: 0 }
+        11 | 26 => fail .Decode
+        21 => fail .Usage
+        _ => fail .Connection
+    }
+}
+
+fn read_column(stmt: u64, i: i32, name: i32) -> str needs { SQLite } fails { sql.Error } {
+    let small: [u8; 128] = [0u8; 128]
+    let len = SQLite.read_text(stmt, i, name, mut small)
+    if len < 0 { fail .Decode }
+    if len <= 128 {
+        return std.text.from_utf8_slice(small[0..len.to_u64()]) catch { std.Malformed { .. } => fail .Decode }
+    }
+    let buf = Vec.filled(len.to_u64(), 0u8)
+    if SQLite.read_text(stmt, i, name, mut buf.items.slice_mut(0, len.to_u64())) != len { fail .Decode }
+    std.text.from_utf8(buf) catch { std.Malformed { .. } => fail .Decode }
+}
+
+fn run_statement(db: u64, kind: sql.BatchKind, s: str, params: [sql.Val]) -> sql.BatchOut
+    needs { SQLite } fails { sql.Error } {
+    let stmt = SQLite.prepare(db, s)
+    if stmt == 0 { checked(SQLite.error(db))?; fail .Usage }
+    defer SQLite.finalize(stmt)
+    if SQLite.parameters(stmt).to_u64() != params.len() { fail .Usage }
+    for i in 0..params.len() {
+        let slot = (i + 1).to_i32()
+        let code = match params[i] {
+            .Null => SQLite.bind_null(stmt, slot)
+            .Bool(b) => SQLite.bind_int(stmt, slot, if b { 1 } else { 0 })
+            .Int(n) => SQLite.bind_int(stmt, slot, n)
+            .Text(t) => SQLite.bind_text(stmt, slot, t)
+            _ => fail .Usage
+        }
+        checked(code)?
+    }
+    let count = SQLite.columns(stmt).to_u64()
+    let columns: Vec<str> = []
+    let items: Vec<sql.Record> = []
+    for i in 0..count { columns.push(read_column(stmt, i.to_i32(), 1)?) }
+    loop {
+        let step = SQLite.step(stmt)
+        if step == 101 { break }
+        if step != 100 { checked(step)?; fail .Internal }
+        let vals = Vec.with_capacity<sql.Val>(count)
+        for i in 0..count {
+            let n = i.to_i32()
+            let value: sql.Val = match SQLite.kind(stmt, n) {
+                1 => .Int(SQLite.read_int(stmt, n))
+                3 => .Text(read_column(stmt, n, 0)?)
+                5 => .Null
+                _ => fail .Decode
+            }
+            vals.push(move value)
+        }
+        items.push(sql.Record { vals: move vals })
+    }
+    if kind is .Exec { return .Exec { changes: SQLite.changes(db) } }
+    .Rows { rows: sql.Rows { columns: move columns, items: move items } }
+}
+
+pub service Snapshots {
+    fn export_to(path: str) fails { sql.Error }
+    fn import_from(path: str) fails { sql.Error }
+}
+
+fn connect(path: str) -> u64 needs { SQLite } fails { sql.Error } {
+    let handle = SQLite.open(path, 0)
+    if handle == 0 { fail .Connection }
+    handle
+}
+
+fn disconnect(db: u64) needs { SQLite } { SQLite.close(db) }
+
+pub layer Database(path: str): sql.Db, Snapshots needs { SQLite } fails { sql.Error } {
+    let db: u64 = connect(path)?
+    defer disconnect(db)
+
+    fn dialect() -> sql.Dialect { .Sqlite }
+    fn run(_tx: sql.TxScope, kind: sql.BatchKind, s: str, params: [sql.Val], _stmt_id: u64) -> sql.BatchOut fails { sql.Error } {
+        run_statement(db, kind, s, params)?
+    }
+    fn exec_script(s: str) fails { sql.Error } { checked(SQLite.script(db, s))? }
+    fn begin(mode: sql.TxMode) -> u64 fails { sql.Error } {
+        let s = match mode {
+            .Immediate => "BEGIN IMMEDIATE"
+            .Exclusive => "BEGIN EXCLUSIVE"
+            .Deferred => "BEGIN"
+            .ReadOnly => fail .Usage
+        }
+        checked(SQLite.script(db, s))?
+        db
+    }
+    fn commit(id: u64) fails { sql.Error } {
+        if db != id { fail .Transaction }
+        checked(SQLite.script(db, "COMMIT"))?
+    }
+    fn rollback(id: u64) fails { sql.Error } {
+        if db != id { fail .Transaction }
+        checked(SQLite.script(db, "ROLLBACK"))?
+    }
+    fn export_to(dest: str) fails { sql.Error } {
+        let other = SQLite.open(dest, 0)
+        if other == 0 { fail .Connection }
+        defer SQLite.close(other)
+        checked(SQLite.snapshot(db, other))?
+    }
+    fn import_from(src: str) fails { sql.Error } {
+        let other = SQLite.open(src, 1)
+        if other == 0 { fail .Connection }
+        defer SQLite.close(other)
+        checked(SQLite.snapshot(other, db))?
+    }
+}

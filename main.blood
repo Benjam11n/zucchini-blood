@@ -41,7 +41,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Clock } fails { sql
     let .Some(home) = std.sys.Env.var("HOME") else { fail std.sys.IoError { kind: .NotFound, path: "HOME" } }
     let dir = "$home/Library/Application Support/Zucchini Blood"
     std.sys.Fs.make_dir_all(dir)?
-    provide { ui.WindowHost, sql.sqlite.Open("$dir/prototype.sqlite", .{}) } {
+    provide { ui.WindowHost, SQLite, Database("$dir/prototype.sqlite") } {
         initialize()?
         let state = State { today: load_today(local_day()?)? }
         let runner = ui.app.Runner.open<u8, Msg>()
@@ -56,7 +56,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Clock } fails { sql
 }
 
 test "midnight discards stale checkmarks and preserves a draft" {
-    provide { sql.sqlite.Memory } {
+    provide { SQLite, Database(":memory:") } {
         initialize()?
         add_habit("Stretch", 1)?
         let s = State { today: load_today(1)? }

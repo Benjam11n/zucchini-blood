@@ -1,0 +1,57 @@
+namespace zucchini
+
+@derive(sql.Row)
+struct Recorded { pub created_at: i64, pub hash: str }
+
+/// Apply the same journal that shipped with Electron. Never execute SQL from a backup.
+pub fn migrate(folder: str) needs { sql.Db, std.sys.Fs } fails { sql.Error } {
+    let steps = journal()
+    let tx = sql.Db.begin(.Immediate)?
+    errdefer { let _ = try sql.Db.rollback(tx) }
+    sql.exec_script("CREATE TABLE IF NOT EXISTS __drizzle_migrations (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at numeric)")?
+    let applied = sql.query_as<Recorded>("SELECT hash, created_at FROM __drizzle_migrations ORDER BY created_at", [])?
+    if applied.len() > steps.len() { fail .MigrationMismatch { version: applied[steps.len()].created_at } }
+    for i in 0..applied.len() {
+        if steps[i].version != applied[i].created_at || steps[i].hash != applied[i].hash {
+            fail .MigrationMismatch { version: applied[i].created_at }
+        }
+    }
+    for i in applied.len()..steps.len() {
+        let step = steps[i]
+        let script = std.sys.Fs.read_text("$folder/${step.file}") catch {
+            std.sys.IoError { .. } => fail .MigrationMismatch { version: step.version }
+            std.Malformed { .. } => fail .Decode
+        }
+        sql.exec_script(script)?
+        let _ = sql.exec("INSERT INTO __drizzle_migrations(hash,created_at) VALUES(?,?)", [sql.text(step.hash), sql.int(step.version)])?
+    }
+    sql.exec_script("""
+        INSERT OR IGNORE INTO streak_state(id,available_freezes,current_streak,best_streak) VALUES(1,1,0,0);
+        INSERT OR IGNORE INTO reminder_runtime_state(id) VALUES(1);
+        INSERT OR IGNORE INTO wind_down_runtime_state(id) VALUES(1);
+    """)?
+    sql.Db.commit(tx)?
+}
+
+pub fn tables() -> Vec<str> {
+    ["category_streak_state", "daily_summary", "day_status", "focus_quota_goals",
+     "focus_sessions", "focus_timer_state", "habit_carryovers", "habit_pause_periods",
+     "habit_period_status", "habit_streak_state", "habits", "reminder_runtime_state",
+     "settings", "streak_state", "wind_down_action_status", "wind_down_actions", "wind_down_runtime_state"]
+}
+
+test "all released migrations, repeat startup and future-version protection" {
+    provide { std.sys.SystemFs, SQLite, Database(":memory:") } {
+        migrate("migrations")?
+        migrate("migrations")?
+        assert sql.scalar<i64>("SELECT count(*) FROM __drizzle_migrations", [])? == 23
+        assert sql.scalar<i64>("SELECT available_freezes FROM streak_state", [])? == 1
+        for table in tables() {
+            assert sql.scalar<i64>("SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?", [sql.text(table)])? == 1
+        }
+        sql.exec_script("INSERT INTO __drizzle_migrations VALUES(88,'future',2000000000000)")?
+        let refused = try migrate("migrations")
+        assert refused is .Err(.MigrationMismatch { .. })
+        assert sql.scalar<str>("PRAGMA integrity_check", [])? == "ok"
+    }
+}

@@ -1,0 +1,113 @@
+namespace zucchini
+
+/// A local calendar day is an ordinal, independent of the length of the local day.
+@derive(Copy, Eq, Ord, Hash, Show)
+pub struct Date { days: i64 }
+
+@derive(Copy)
+pub struct Moment {
+    date: Date
+    ms: i64
+    minute: i64
+}
+
+pub fn now() -> Moment needs { std.sys.Clock } fails { std.sys.IoError } {
+    let instant = std.sys.Clock.wall()
+    let wall = std.time.local(instant)?
+    Moment {
+        date: Date { days: std.time.days_from_civil(wall.date) }
+        ms: instant.ns / 1_000_000
+        minute: wall.time.hour.to_i64() * 60 + wall.time.minute.to_i64()
+    }
+}
+
+pub fn iso(ms: i64) -> str {
+    let utc = std.time.utc(std.time.Timestamp { ns: ms * 1_000_000 })
+    let text = std.time.format_civil(utc, "%FT%T.%N")
+    "${text[0..23]}Z"
+}
+
+pub fn millis(value: str) -> i64 fails { sql.Error } {
+    let t = std.time.parse_rfc3339(value) catch { std.Malformed { .. } => fail .Decode }
+    t.ns / 1_000_000
+}
+
+pub fn date(value: str) -> Date fails { sql.Error } {
+    let d = std.time.parse_date(value) catch { std.Malformed { .. } => fail .Decode }
+    if d.year < 1678 || d.year > 2261 { fail .Decode }
+    Date { days: std.time.days_from_civil(d) }
+}
+
+pub fn Date.civil(d: Date) -> std.time.Date {
+    std.time.civil_from_days(d.days)
+}
+
+pub fn Date.key(d: Date) -> str { std.time.format_date(d.civil()) }
+pub fn Date.plus(d: Date, n: i64) -> Date { Date { days: d.days + n } }
+pub fn Date.weekday(d: Date) -> u64 { ((d.days % 7 + 11) % 7).to_u64() }
+pub fn Date.sunday(d: Date) -> Date { d.plus(-d.weekday().to_i64()) }
+pub fn Date.first(d: Date) -> Date { d.plus(1 - d.civil().day.to_i64()) }
+pub fn Date.months(d: Date, n: i64) -> Date {
+    Date { days: std.time.days_from_civil(std.time.add_months(d.civil(), n)) }
+}
+pub fn Date.label(d: Date, pattern: str) -> str {
+    let midnight = std.time.utc(std.time.Timestamp { ns: 0 })
+    std.time.format_civil(std.time.DateTime { date: d.civil(), time: midnight.time }, pattern)
+}
+
+@derive(Copy, Eq, Show)
+pub enum Frequency { Daily, Weekly, Monthly }
+
+pub fn Frequency.name(f: Frequency) -> str {
+    match f { .Daily => "daily", .Weekly => "weekly", .Monthly => "monthly" }
+}
+pub fn Frequency.label(f: Frequency) -> str {
+    match f { .Daily => "Daily", .Weekly => "Weekly", .Monthly => "Monthly" }
+}
+pub fn frequency(raw: str) -> Frequency fails { sql.Error } {
+    if raw == "daily" { return .Daily }
+    if raw == "weekly" { return .Weekly }
+    if raw == "monthly" { return .Monthly }
+    fail .Decode
+}
+pub fn Frequency.limit(f: Frequency) -> i64 {
+    match f { .Daily => 1, .Weekly => 7, .Monthly => 31 }
+}
+
+@derive(Copy, Eq)
+pub struct Period { start: Date, end: Date }
+
+pub fn period(f: Frequency, d: Date) -> Period {
+    match f {
+        .Daily => Period { start: d, end: d }
+        .Weekly => Period { start: d.sunday(), end: d.sunday().plus(6) }
+        .Monthly => Period { start: d.first(), end: d.first().months(1).plus(-1) }
+    }
+}
+
+pub fn two(n: i64) -> str { if n < 10 { "0$n" } else { "$n" } }
+pub fn hhmm(minute: i64) -> str { "${two(minute / 60)}:${two(minute % 60)}" }
+
+pub fn parse_time(text: str) -> Option<i64> {
+    if text.len() != 5 || text.byte(2) != 58 { return .None }
+    for i in 0..5 {
+        if i != 2 && (text.byte(i) < 48 || text.byte(i) > 57) { return .None }
+    }
+    let h = std.num.parse_i64(text[0..2]) ?? 24
+    let m = std.num.parse_i64(text[3..5]) ?? 60
+    if h > 23 || m > 59 { return .None }
+    .Some(h * 60 + m)
+}
+
+test "calendar respects leap years, Sunday weeks, and UTC milliseconds" {
+    let leap = date("2024-02-29")?
+    assert period(.Monthly, leap).end == leap
+    assert period(.Weekly, leap).start.key() == "2024-02-25"
+    assert period(.Weekly, leap).end.key() == "2024-03-02"
+    assert leap.plus(1).key() == "2024-03-01"
+    assert leap.weekday() == 4
+    assert iso(0) == "1970-01-01T00:00:00.000Z"
+    assert millis(iso(1772897880970))? == 1772897880970
+    assert parse_time("24:00").is_none()
+    assert parse_time("20:30") == .Some(1230)
+}

@@ -1,0 +1,32 @@
+namespace zucchini
+
+/// Drizzle journal order and published hashes for the original, immutable SQL files.
+pub struct Migration { version: i64, file: str, hash: str }
+
+pub fn journal() -> Vec<Migration> {
+    [
+        Migration { version: 1772897880970, file: "0000_initial_habits_daily_summary.sql", hash: "26bc8f76ca69c47f52d202d00ad0241b10e5a4a6fc72619e9012f74237f335ec" }
+        Migration { version: 1772899605534, file: "0001_habit_period_status.sql", hash: "27847484e8fbe9b7902daa985519b1c087c9e7e8f7c650599bfc48cf07bf1b77" }
+        Migration { version: 1772947036007, file: "0002_reminder_runtime_state.sql", hash: "8a4e44add22f97491a6e7fb2e273ee32dd4794d2c745d4ea1b6d7154a3822374" }
+        Migration { version: 1773239247542, file: "0003_habit_period_status_indexes.sql", hash: "d73069a733eb80fd1d8882ae92aca49a437d8b9aeb5fffe5ef14a70eeff4cce0" }
+        Migration { version: 1773259200000, file: "0004_focus_sessions.sql", hash: "d1a5d9439c60593f0d5a791048011e6b16b922f23e7391b6438142f7dead6e12" }
+        Migration { version: 1773400000000, file: "0005_explicit_focus_sessions.sql", hash: "e1a6f62e1d5c0aaf5f604dc9414168679b4c714191c0b599b6bb773b1f611298" }
+        Migration { version: 1773506400000, file: "0006_habit_weekday_schedule.sql", hash: "6f573c75c7a67ed13e4fc2d4986fbf0a8fc27a3b5709c28fb6df7d7f423b423b" }
+        Migration { version: 1774800000000, file: "0007_focus_timer_state.sql", hash: "cb872b9e35f23b14f4cd6eafcd06c809805144a8631071891a95bc4354075c51" }
+        Migration { version: 1774810000000, file: "0008_typed_settings.sql", hash: "badee7a6effb3c6a37fa535e38342d66f62210f9ea22f897a660f25e833c1d73" }
+        Migration { version: 1775203200000, file: "0009_habit_targets.sql", hash: "ff29e934876e1d12ba2733ae02a09d59875c0cac7f1c1850f8e7d71bfb0bd31a" }
+        Migration { version: 1775206800000, file: "0010_focus_quota_goals.sql", hash: "ad7dbc43bf69ec9845eb088319062844bba5cc8b1b8d4839908e6bce27572628" }
+        Migration { version: 1775210400000, file: "0011_focus_quota_goal_history.sql", hash: "61bd7b83158170197b67b48d574c4f97c958555268e10b1c6d41adb06842c0f6" }
+        Migration { version: 1775300000000, file: "0012_wind_down.sql", hash: "be22930f1ba5018866e65ce1eb766cab6b8c37f9ae81a988f317ecfd395d1f05" }
+        Migration { version: 1776500000000, file: "0013_sick_day.sql", hash: "2484847327d5970a9ecefe5aa351d8afa055d58a5e794aa3fc15c917fe69dd2d" }
+        Migration { version: 1776600000000, file: "0014_focus_session_ids_not_null.sql", hash: "5d7fec2b25d6d61f9245f0c83b085bff8b14a3ac67d09d93dc13da99624ce73d" }
+        Migration { version: 1776700000000, file: "0015_habit_streak_state.sql", hash: "1bf944938b2c3ad620bc997f2e5b806d073c495baec8c2ec747dbe9b2dee5f6d" }
+        Migration { version: 1778000000000, file: "0016_habit_carryovers.sql", hash: "f5baf91c8d949d812a7eb078e637bd39a675e3f3adc189bfd9d78070d54feec2" }
+        Migration { version: 1778100000000, file: "0017_category_streak_state.sql", hash: "b7c1cc63f3cc6bd448a28c9471b331c683bbfa4b64d9122102ecb816c0f76538" }
+        Migration { version: 1778200000000, file: "0018_habit_completion_timestamps.sql", hash: "9cd8b9755ceeaa321c1194f4801229ee448f00f055303144d8cec0efa4439427" }
+        Migration { version: 1778300000000, file: "0019_auto_backup_settings.sql", hash: "8792332985fd0eb6523bf5120c2156efd0f19e242a9beb24b5f7a3f4ad8bbaf3" }
+        Migration { version: 1778400000000, file: "0020_habit_pause.sql", hash: "9ab191be94bcf91ac76a9e2a35e30e3bdff7eac5f2b4dc9394e29ffc5e305e1e" }
+        Migration { version: 1778500000000, file: "0021_habit_pause_periods.sql", hash: "fbc9e543244f38be37a4b201e534e43cb9452f9a990c0159a81eb59d9555148c" }
+        Migration { version: 1793627491101, file: "0022_talented_human_robot.sql", hash: "210da167b34a6b0532c5dcc9812fe6c472072a49fb719eebb236a965ac59fe4a" }
+    ]
+}

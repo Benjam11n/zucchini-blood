@@ -1,0 +1,167 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1772897880970,
+      "tag": "0000_initial_habits_daily_summary",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1772899605534,
+      "tag": "0001_habit_period_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1772947036007,
+      "tag": "0002_reminder_runtime_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1773239247542,
+      "tag": "0003_habit_period_status_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1773259200000,
+      "tag": "0004_focus_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1773400000000,
+      "tag": "0005_explicit_focus_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1773506400000,
+      "tag": "0006_habit_weekday_schedule",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1774800000000,
+      "tag": "0007_focus_timer_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1774810000000,
+      "tag": "0008_typed_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1775203200000,
+      "tag": "0009_habit_targets",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1775206800000,
+      "tag": "0010_focus_quota_goals",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1775210400000,
+      "tag": "0011_focus_quota_goal_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1775300000000,
+      "tag": "0012_wind_down",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1776500000000,
+      "tag": "0013_sick_day",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1776600000000,
+      "tag": "0014_focus_session_ids_not_null",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1776700000000,
+      "tag": "0015_habit_streak_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1778000000000,
+      "tag": "0016_habit_carryovers",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1778100000000,
+      "tag": "0017_category_streak_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1778200000000,
+      "tag": "0018_habit_completion_timestamps",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1778300000000,
+      "tag": "0019_auto_backup_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1778400000000,
+      "tag": "0020_habit_pause",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1778500000000,
+      "tag": "0021_habit_pause_periods",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1793627491101,
+      "tag": "0022_talented_human_robot",
+      "breakpoints": true
+    }
+  ]
+}
