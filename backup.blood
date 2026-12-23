@@ -31,9 +31,6 @@ habits category created_at frequency id is_archived name selected_weekdays sort_
 reminder_runtime_state id last_midnight_warning_sent_at last_missed_reminder_sent_at last_reminder_sent_at snoozed_until
 settings category_preferences focus_cycles_before_long_break focus_default_duration_seconds focus_long_break_seconds focus_short_break_seconds id launch_at_login minimize_to_tray reminder_enabled reminder_snooze_minutes reminder_time reset_focus_timer_shortcut theme_mode toggle_focus_timer_shortcut wind_down_time
 streak_state available_freezes best_streak current_streak id last_evaluated_date
-wind_down_action_status action_id completed completed_at date
-wind_down_actions created_at id name sort_order
-wind_down_runtime_state id last_reminder_sent_at
 """
 
 @derive(sql.Row)
@@ -47,6 +44,7 @@ fn columns(table: str) -> Vec<str> needs { sql.Db } fails { sql.Error } {
 fn check_backup() needs { sql.Db } fails { sql.Error, BackupFault } {
     if sql.scalar<str>("PRAGMA integrity_check(1)", [])? != "ok" { fail .Corrupt }
     let known = tables()
+    for t in retired_tables() { known.push(t.clone()) }
     let present: Vec<str> = []
     for t in sql.query_as<Name>("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'", [])? {
         if t.name != "__drizzle_migrations" && !known.contains(t.name) { fail .UnexpectedTable(t.name.clone()) }

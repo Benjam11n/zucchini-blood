@@ -6,11 +6,12 @@
 #import <ServiceManagement/ServiceManagement.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <UserNotifications/UserNotifications.h>
+#include <stdatomic.h>
 #include <unistd.h>
 
 // Keep in step with `Signal` in desktop.blood.
-enum { SIGNAL_OPEN = 1, SIGNAL_WIDGET, SIGNAL_SNOOZE, SIGNAL_QUIT, SIGNAL_WIND_DOWN, SIGNAL_WAKE, SIGNAL_THEME,
-       SIGNAL_COLOR };
+enum { SIGNAL_OPEN = 1, SIGNAL_WIDGET, SIGNAL_SNOOZE, SIGNAL_QUIT, SIGNAL_WAKE, SIGNAL_THEME, SIGNAL_COLOR,
+       SIGNAL_PERMISSION };
 
 static int wake_pipe[2] = {-1, -1};
 
@@ -51,18 +52,38 @@ static int32_t give(NSString *value, uint8_t *out, size_t room) {
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
     didReceiveNotificationResponse:(UNNotificationResponse *)response
              withCompletionHandler:(void (^)(void))done {
-    BOOL evening = [response.notification.request.content.categoryIdentifier isEqualToString:@"wind-down"];
-    signal_app(evening ? SIGNAL_WIND_DOWN : SIGNAL_OPEN);
+    signal_app(SIGNAL_OPEN);
     done();
 }
 @end
 
 static ZucchiniDelegate *delegate;
 static NSStatusItem *status_item;
+/// Whether the user answered the question about notifications, and whether macOS blocks them.
+/// The system tells on another thread.
+static atomic_bool notifications_asked, notifications_blocked;
 
 /// Notifications need a bundle, which `blood test` and the development tool do not have.
 static UNUserNotificationCenter *notifications(void) {
     return NSBundle.mainBundle.bundleIdentifier ? UNUserNotificationCenter.currentNotificationCenter : nil;
+}
+
+/// Asks whether notifications are blocked, and signals when the answer is a new one.
+void zuc_check_notifications(void) {
+    if (!notifications_asked) return;
+    [notifications() getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
+        bool blocked = settings.authorizationStatus < UNAuthorizationStatusAuthorized;
+        if (atomic_exchange(&notifications_blocked, blocked) != blocked) signal_app(SIGNAL_PERMISSION);
+    }];
+}
+
+int32_t zuc_notifications_blocked(void) { return notifications_blocked ? 1 : 0; }
+
+/// Opens the page of System Settings about this app's notifications.
+void zuc_open_notification_settings(void) {
+    NSString *page = [@"x-apple.systempreferences:com.apple.Notifications-Settings.extension?id="
+        stringByAppendingString:NSBundle.mainBundle.bundleIdentifier ?: @""];
+    [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:page]];
 }
 
 /// Returns the end of the pipe to watch, or -1.
@@ -79,7 +100,10 @@ int32_t zuc_start(void) {
     UNUserNotificationCenter *center = notifications();
     center.delegate = delegate;
     [center requestAuthorizationWithOptions:UNAuthorizationOptionAlert | UNAuthorizationOptionSound
-                          completionHandler:^(BOOL granted, NSError *error) {}];
+                          completionHandler:^(BOOL granted, NSError *error) {
+        notifications_asked = true;
+        zuc_check_notifications();
+    }];
     return wake_pipe[0];
 }
 
@@ -203,12 +227,11 @@ void zuc_tray(int32_t shown, int32_t snooze_minutes, int32_t can_snooze, const u
 
 /// `picture` is the path of an image to attach, and may be empty.
 void zuc_notify(const uint8_t *title, size_t title_length, const uint8_t *body, size_t body_length,
-                const uint8_t *picture, size_t picture_length, int32_t wind_down) {
+                const uint8_t *picture, size_t picture_length) {
     UNMutableNotificationContent *content = [UNMutableNotificationContent new];
     content.title = text(title, title_length);
     content.body = text(body, body_length);
     content.sound = UNNotificationSound.defaultSound;
-    content.categoryIdentifier = wind_down ? @"wind-down" : @"";
     if (picture_length) {
         // The system moves attachments away, so it gets a copy.
         NSURL *source = [NSURL fileURLWithPath:text(picture, picture_length)];

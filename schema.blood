@@ -28,18 +28,21 @@ pub fn migrate(folder: str) needs { sql.Db, std.sys.Fs } fails { sql.Error } {
     sql.exec_script("""
         INSERT OR IGNORE INTO streak_state(id,available_freezes,current_streak,best_streak) VALUES(1,1,0,0);
         INSERT OR IGNORE INTO reminder_runtime_state(id) VALUES(1);
-        INSERT OR IGNORE INTO wind_down_runtime_state(id) VALUES(1);
     """)?
     if sql.scalar<i64>("SELECT count(*) FROM settings", [])? == 0 { save_settings(Settings {})? }
     sql.Db.commit(tx)?
 }
 
+/// Every table in use. The database also keeps those of `retired_tables`.
 pub fn tables() -> Vec<str> {
     ["category_streak_state", "daily_summary", "day_status", "focus_quota_goals",
      "focus_sessions", "focus_timer_state", "habit_carryovers", "habit_pause_periods",
      "habit_period_status", "habit_streak_state", "habits", "reminder_runtime_state",
-     "settings", "streak_state", "wind_down_action_status", "wind_down_actions", "wind_down_runtime_state"]
+     "settings", "streak_state"]
 }
+
+/// The tables of a removed feature, which stay so that databases and backups keep their data.
+pub fn retired_tables() -> Vec<str> { ["wind_down_action_status", "wind_down_actions", "wind_down_runtime_state"] }
 
 test "all released migrations, repeat startup and future-version protection" {
     provide { std.sys.SystemFs, SQLite, Database(":memory:", .Edit) } {

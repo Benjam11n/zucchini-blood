@@ -16,10 +16,6 @@ pub enum Command {
     SetGoal(Frequency, i64)
     ArchiveGoal(i64)
     RestoreGoal(i64)
-    AddStep(str)
-    RenameStep(i64, str)
-    DeleteStep(i64)
-    ToggleStep(i64)
     Record(Session, Date)
 }
 
@@ -39,10 +35,6 @@ fn Command.apply(c: Command, at: Moment) needs { sql.Db } fails { sql.Error } {
         .SetGoal(frequency, minutes) => set_goal(frequency, minutes, at.ms)?
         .ArchiveGoal(id) => archive_goal(id, at.ms)?
         .RestoreGoal(id) => restore_goal(id, at.ms)?
-        .AddStep(name) => add_step(name, at.ms)?
-        .RenameStep(id, name) => rename_step(id, name)?
-        .DeleteStep(id) => delete_step(id)?
-        .ToggleStep(id) => toggle_step(id, at)?
         .Record(session, day) => record_session(session, day)?
     }
 }

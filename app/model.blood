@@ -1,15 +1,14 @@
 namespace zucchini
 
 @derive(Copy, Eq)
-pub enum Page { Today, Focus, WindDown, Insights, History, Settings }
+pub enum Page { Today, Focus, Insights, History, Settings }
 
-pub fn pages() -> [Page; 6] { [.Today, .Focus, .WindDown, .Insights, .History, .Settings] }
+pub fn pages() -> [Page; 5] { [.Today, .Focus, .Insights, .History, .Settings] }
 
 pub fn Page.label(page: Page) -> str {
     match page {
         .Today => "Today"
         .Focus => "Focus"
-        .WindDown => "Wind Down"
         .Insights => "Insights"
         .History => "History"
         .Settings => "Settings"
@@ -20,7 +19,6 @@ pub fn Page.icon(page: Page) -> Icon {
     match page {
         .Today => .CalendarDays
         .Focus => .Timer
-        .WindDown => .MoonStar
         .Insights => .Brain
         .History => .BarChart3
         .Settings => .Settings2
@@ -31,7 +29,6 @@ pub fn Page.icon(page: Page) -> Icon {
 pub struct Board {
     today: Checklist
     goals: Vec<GoalProgress>
-    steps: Vec<Step>
     /// Today and the settled days of the last month, newest first.
     recent: Vec<PastDay>
 }
@@ -41,7 +38,7 @@ const RECENT_DAYS: i64 = 32
 pub fn board(day: Date) -> Board needs { sql.Db } fails { sql.Error } {
     let today = checklist(day)?
     let recent = past_days(Period { start: day.plus(-RECENT_DAYS), end: day }, today)?
-    Board { goals: progress_on(goals()?, day)?, steps: steps(day)?, recent: move recent, today: move today }
+    Board { goals: progress_on(goals()?, day)?, recent: move recent, today: move today }
 }
 
 /// The focus timer and what it recorded lately.
@@ -153,9 +150,6 @@ pub struct App {
     pointing: bool = false
     hovered: Option<Row> = .None
     focus: FocusState = FocusState {}
-    /// The wind-down step whose name is being edited, and the new name.
-    renaming: Option<(i64, str)> = .None
-    new_step: str = ""
     editor: HabitEditor = HabitEditor {}
     prefs: Preferences
     range: i64 = 30
@@ -170,6 +164,8 @@ pub struct App {
     /// Whether the main window is closed, and whether it has the keyboard.
     hidden: bool = false
     active: bool = false
+    /// Whether macOS blocks notifications from the app.
+    muted: bool = false
     paths: Paths = Paths {}
     memory: Memory = Memory {}
     reminders: ReminderLog = ReminderLog {}

@@ -38,10 +38,6 @@ fn replay_line(w: [str], at: zucchini.Moment) needs { sql.Db, std.sys.Clock } fa
         "goal" => .SetGoal(zucchini.frequency(w[2])?, number(w, 3))
         "ungoal" => .ArchiveGoal(id)
         "regoal" => .RestoreGoal(id)
-        "step" => .AddStep(w[2].clone())
-        "rename-step" => .RenameStep(id, w[3].clone())
-        "delete-step" => .DeleteStep(id)
-        "toggle-step" => .ToggleStep(id)
         "session" => .Record(zucchini.Session {
             set: w[2].clone(), kind: if w[3] == "partial" { .Partial } else { .Completed }
             started: zucchini.Stamp { ms: at.ms - number(w, 4) * 1000 }, ended: zucchini.Stamp { ms: at.ms }, seconds: number(w, 4)
@@ -93,7 +89,6 @@ fn report(day: zucchini.Date) needs { sql.Db, std.sys.Clock, std.sys.Stdio } fai
     for c in zucchini.categories() { line("category ${c.name()} ${today.category_runs[c.index()]}")? }
     for c in today.carried { line("carry ${c.id} ${c.source.key()} ${c.done}")? }
     for g in zucchini.progress_on(zucchini.goals()?, day)? { line("goal ${g.goal.frequency.name()} ${g.minutes}/${g.goal.target}")? }
-    for s in zucchini.steps(day)? { line("step ${s.id} ${s.name} ${s.done}")? }
     for d in zucchini.past_days(zucchini.Period { start: day.plus(-400), end: day }, today)? {
         let score = d.rings.total()
         line("day ${d.summary.date.key()} ${verdict_name(d.summary.verdict(d.summary.date == day))} ${score.done}/${score.total} ${d.minutes}m ${d.summary.streak}")?

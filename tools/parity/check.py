@@ -15,7 +15,7 @@ LIMIT = {"daily": 1, "weekly": 7, "monthly": 31}
 def make_script(r, demo):
     """Tracks just enough state to write commands that the app's own screens could send."""
     now = datetime(2026, 12, 23, 9) if demo else datetime(2026, 9, 1, 9)
-    habits, steps, goals, sets, next_id = {}, [], 0, 0, 1
+    habits, goals, sets, next_id = {}, 0, 0, 1
     if demo:
         db = sqlite3.connect(DEMO)
         for id, frequency, target, days in db.execute(
@@ -23,9 +23,8 @@ def make_script(r, demo):
             habits[id] = dict(frequency=frequency, target=target, days=sum(1 << d for d in json.loads(days)) if days else 127, paused=False)
         next_id = db.execute("select max(id)+1 from habits").fetchone()[0]
         goals = db.execute("select count(*) from focus_quota_goals").fetchone()[0]
-        steps = [id for (id,) in db.execute("select id from wind_down_actions")]
         db.close()
-    archived, lines, last_step = [], [], max(steps, default=0)
+    archived, lines = [], []
 
     def say(*words):
         lines.append("|".join([now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.") + "%03dZ" % (now.microsecond // 1000), *map(str, words)]))
@@ -36,8 +35,8 @@ def make_script(r, demo):
         else:
             now += timedelta(minutes=r.randint(1, 40), milliseconds=r.randint(0, 999))
         act = r.choices(["toggle", "adjust", "create", "edit", "pause", "archive", "unarchive", "reorder", "status", "carry",
-                         "goal", "ungoal", "step", "toggle-step", "delete-step", "session"],
-                        [40, 10, 6, 6, 3, 2, 2, 2, 3, 8, 2, 1, 2, 4, 1, 6])[0]
+                         "goal", "ungoal", "session"],
+                        [40, 10, 6, 6, 3, 2, 2, 2, 3, 8, 2, 1, 6])[0]
         id = r.choice(list(habits)) if habits else None
         if act == "create" or id is None:
             f = r.choice(["daily", "daily", "daily", "weekly", "monthly"])
@@ -91,14 +90,6 @@ def make_script(r, demo):
             goals += 1
         elif act == "ungoal" and goals:
             say(r.choice(["ungoal", "regoal"]), r.randint(1, goals))
-        elif act == "step":
-            last_step += 1
-            steps.append(last_step)
-            say("step", f"Step {last_step}")
-        elif act == "toggle-step" and steps:
-            say("toggle-step", r.choice(steps))
-        elif act == "delete-step" and steps:
-            say("delete-step", steps.pop(r.randrange(len(steps))))
         elif act == "session":
             sets += 1
             say("session", f"set-{sets}", r.choice(["completed", "partial"]), r.randint(1, 3600))

@@ -16,7 +16,6 @@ fn draw_settings(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
                     data_card(app, mut v, w, p)
                 }
                 .Habits => {
-                    wind_down_card(app, mut v, w, p)
                     category_card(app, mut v, w, p)
                     manage_card(app, mut v, w, p)
                     quota_card(app, mut v, w, p)
@@ -64,8 +63,8 @@ fn reminder_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
         setting_row(mut v, "on", "Enable reminder", "Receive daily notifications for incomplete habits.", .None, 32.0, inner, p) { mut v =>
             switch(mut v, "switch", "Enable reminder", s.reminder, p, .Change(Settings { reminder: !s.reminder, ..s.clone() }))
         }
-        if s.reminder {
-            let text = "Zucchini cannot verify desktop notification delivery on this platform."
+        if s.reminder && app.muted {
+            let text = "macOS blocks notifications from Zucchini, so reminders do not show. Allow them in System Settings."
             let style = v.style(ui.Style {
                 bg: .Some(ink(p.mix(p.muted, 0.25)))
                 border: .Some(ink(p.mix(p.border, 0.6)))
@@ -73,7 +72,11 @@ fn reminder_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
                 radius: 14.0
                 pad: ui.Insets.xy(17.0, 13.0)
             })
-            v.col("warning", ui.Box { style }) { mut v => paragraph(mut v, "text", text, inner - 34.0, BODY, p.muted_text) }
+            v.col("warning", ui.Box { style, gap: 10.0 }) { mut v =>
+                paragraph(mut v, "text", text, inner - 34.0, BODY, p.muted_text)
+                let look = Look { variant: .Outline, size: .Small }
+                button(mut v, "allow", "Open System Settings", look, p, .AllowNotifications)
+            }
         }
         setting_row(mut v, "time", "Time", "When should we remind you?", .None, 118.0, inner, p) { mut v =>
             time_box(app, mut v, "Reminder time", .ReminderTime, p)
@@ -117,21 +120,6 @@ fn time_box(app: App, mut v: ui.View<Msg>, name: str, place: Box, p: Palette) {
         v.describe(0, name)
         v.row("side", ui.Box { h: .Fill, align: .Center, justify: .End, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
             glyph(mut v, "clock", .Clock3, 13.0, if p.dark { 0x000000 } else { p.text })
-        }
-    }
-}
-
-fn wind_down_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
-    let open = SettingsAction {
-        label: "Open Wind Down"
-        look: Look { variant: .Outline, size: .Small }
-        msg: .Open(.WindDown)
-    }
-    settings_card(mut v, .MoonStar, "Wind Down", "Evening routine", .Some(open), p) { mut v =>
-        let p = p.in_card()
-        let note = "Zucchini reminds you automatically when wind down actions exist."
-        setting_row(mut v, "time", "Reminder time", note, .None, 118.0, w - CARD_PAD * 2.0, p) { mut v =>
-            time_box(app, mut v, "Wind down time", .WindDownTime, p)
         }
     }
 }

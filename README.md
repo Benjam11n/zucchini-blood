@@ -1,6 +1,6 @@
 # Zucchini Blood
 
-The Zucchini habit tracker, rewritten in Blood 0.0.19 with its native UI toolkit and SQLite. It has the pages of the Electron app: Today, Focus, Wind Down, Insights, History with the weekly review, and Settings, plus the habit manager and the floating focus widget.
+The Zucchini habit tracker, rewritten in Blood 0.0.19 with its native UI toolkit and SQLite. It has the pages of the Electron app: Today, Focus, Insights, History with the weekly review, and Settings, plus the habit manager and the floating focus widget.
 
 ## Run
 

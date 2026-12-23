@@ -9,7 +9,11 @@ pub extern service Mac {
     fn resources(mut out: [u8]) -> i32 = "zuc_resources"
     fn activate() = "zuc_activate"
     fn tray(shown: i32, snooze: i32, can_snooze: i32, icon: [u8]) = "zuc_tray"
-    fn notify(title: [u8], body: [u8], picture: [u8], wind_down: i32) = "zuc_notify"
+    fn notify(title: [u8], body: [u8], picture: [u8]) = "zuc_notify"
+    fn check_notifications() = "zuc_check_notifications"
+    /// The last answer to `check_notifications`. A new one arrives as a signal.
+    fn notifications_blocked() -> i32 = "zuc_notifications_blocked"
+    fn open_notification_settings() = "zuc_open_notification_settings"
     fn choose_database(title: [u8], button: [u8], mut out: [u8]) -> i32 = "zuc_choose_database"
     fn choose_folder(title: [u8], button: [u8], mut out: [u8]) -> i32 = "zuc_choose_folder"
     fn save_database(title: [u8], name: [u8], mut out: [u8]) -> i32 = "zuc_save_database"
@@ -26,7 +30,7 @@ pub extern service Mac {
 
 /// Something that happened outside the app's windows.
 @derive(Copy, Eq)
-pub enum Signal { Open, ShowWidget, Snooze, Quit, WindDown, Wake, Theme, Color(u32) }
+pub enum Signal { Open, ShowWidget, Snooze, Quit, Wake, Theme, Color(u32), Permission }
 
 pub fn next_signal() -> Option<Signal> needs { Mac } {
     match Mac.signal() {
@@ -34,10 +38,10 @@ pub fn next_signal() -> Option<Signal> needs { Mac } {
         2 => .Some(.ShowWidget)
         3 => .Some(.Snooze)
         4 => .Some(.Quit)
-        5 => .Some(.WindDown)
-        6 => .Some(.Wake)
-        7 => .Some(.Theme)
-        8 => .Some(.Color(Mac.color().to_u32()))
+        5 => .Some(.Wake)
+        6 => .Some(.Theme)
+        7 => .Some(.Color(Mac.color().to_u32()))
+        8 => .Some(.Permission)
         _ => .None
     }
 }

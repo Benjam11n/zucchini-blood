@@ -18,7 +18,7 @@ fn features() -> [Feature; 4] {
         }
         Feature {
             picture: .Reminders, eyebrow: "REMINDERS", title: "Gentle reminders"
-            text: "Set daily reminders, snooze timing, and wind-down defaults."
+            text: "Set daily reminders and snooze timing."
         }
     ]
 }

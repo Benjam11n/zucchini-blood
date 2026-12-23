@@ -31,11 +31,6 @@ pub enum Msg {
     HideWidget
     ToggleRun(str)
 
-    // Wind down
-    NewStep(str)
-    AddStep
-    RenameStep(i64, str)
-
     // Habit manager
     Draft(HabitDraft)
     AddHabit
@@ -46,6 +41,7 @@ pub enum Msg {
 
     // Settings
     OpenTab(Tab)
+    AllowNotifications
     Change(Settings)
     Pick(Category, Panel)
     PickColor(Category)

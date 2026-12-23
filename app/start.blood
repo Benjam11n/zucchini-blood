@@ -33,6 +33,7 @@ fn App.reopen(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs, std.sys.
     next.page = app.page
     next.night = app.night
     next.active = app.active
+    next.muted = app.muted
     next.signals = app.signals
     next.art = app.art
     next.focus.place = app.focus.place

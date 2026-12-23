@@ -47,7 +47,6 @@ pub struct Settings {
     reminder: bool = true
     reminder_time: i64 = 1230
     snooze: i64 = 15
-    wind_down_time: i64 = 1290
     launch_at_login: bool = false
     tray: bool = false
     backup: Cadence = .Off
@@ -256,7 +255,6 @@ struct StoredSettings {
     pub reminder: bool
     pub reminder_time: str
     pub snooze: i64
-    pub wind_down_time: str
     pub launch_at_login: bool
     pub tray: bool
     pub backup: str
@@ -269,7 +267,7 @@ pub fn load_settings() -> Settings needs { sql.Db } fails { sql.Error } {
         SELECT theme_mode AS theme, focus_cycles_before_long_break AS cycles, focus_default_duration_seconds AS focus,
           focus_short_break_seconds AS short_rest, focus_long_break_seconds AS long_rest,
           toggle_focus_timer_shortcut AS toggle_shortcut, reset_focus_timer_shortcut AS reset_shortcut,
-          reminder_enabled AS reminder, reminder_time, reminder_snooze_minutes AS snooze, wind_down_time,
+          reminder_enabled AS reminder, reminder_time, reminder_snooze_minutes AS snooze,
           launch_at_login, minimize_to_tray AS tray, auto_backup_cadence AS backup, category_preferences AS styles
         FROM settings WHERE id=1
     """, [])?
@@ -283,7 +281,6 @@ pub fn load_settings() -> Settings needs { sql.Db } fails { sql.Error } {
         reminder: row.reminder
         reminder_time: parse_time(row.reminder_time) ?? base.reminder_time
         snooze: row.snooze
-        wind_down_time: parse_time(row.wind_down_time) ?? base.wind_down_time
         launch_at_login: row.launch_at_login
         tray: row.tray
         ..base.clone()
@@ -307,6 +304,7 @@ pub fn load_settings() -> Settings needs { sql.Db } fails { sql.Error } {
 }
 
 /// The time of the last backup is not written here: only a finished backup may change it.
+/// `wind_down_time` belongs to a removed feature, but its column still needs a value.
 pub fn save_settings(s: Settings) needs { sql.Db } fails { sql.Error } {
     if !s.problems().is_empty() { fail .Usage }
     let styles = std.json.encode(StoredStyles {
@@ -319,7 +317,7 @@ pub fn save_settings(s: Settings) needs { sql.Db } fails { sql.Error } {
           focus_short_break_seconds, focus_long_break_seconds, toggle_focus_timer_shortcut, reset_focus_timer_shortcut,
           reminder_enabled, reminder_time, reminder_snooze_minutes, wind_down_time, launch_at_login, minimize_to_tray,
           auto_backup_cadence, category_preferences)
-        VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        VALUES (1,?,?,?,?,?,?,?,?,?,?,'21:30',?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET theme_mode=excluded.theme_mode,
           focus_cycles_before_long_break=excluded.focus_cycles_before_long_break,
           focus_default_duration_seconds=excluded.focus_default_duration_seconds,
@@ -328,12 +326,12 @@ pub fn save_settings(s: Settings) needs { sql.Db } fails { sql.Error } {
           toggle_focus_timer_shortcut=excluded.toggle_focus_timer_shortcut,
           reset_focus_timer_shortcut=excluded.reset_focus_timer_shortcut,
           reminder_enabled=excluded.reminder_enabled, reminder_time=excluded.reminder_time,
-          reminder_snooze_minutes=excluded.reminder_snooze_minutes, wind_down_time=excluded.wind_down_time,
+          reminder_snooze_minutes=excluded.reminder_snooze_minutes,
           launch_at_login=excluded.launch_at_login, minimize_to_tray=excluded.minimize_to_tray,
           auto_backup_cadence=excluded.auto_backup_cadence, category_preferences=excluded.category_preferences
     """, [sql.text(s.theme.name()), sql.int(s.plan.cycles), sql.int(s.plan.focus), sql.int(s.plan.short_rest),
         sql.int(s.plan.long_rest), sql.text(s.toggle_shortcut.trim()), sql.text(s.reset_shortcut.trim()),
-        sql.bool(s.reminder), sql.text(hhmm(s.reminder_time)), sql.int(s.snooze), sql.text(hhmm(s.wind_down_time)),
+        sql.bool(s.reminder), sql.text(hhmm(s.reminder_time)), sql.int(s.snooze),
         sql.bool(s.launch_at_login), sql.bool(s.tray), sql.text(s.backup.name()), sql.text(styles)])?
 }
 
@@ -345,9 +343,9 @@ test "settings survive a round trip and bad stored values fall back alone" {
         s.fitness = CategoryStyle { label: "Body", color: 0x00FFAA, icon: .Heart }
         save_settings(s)?
         assert load_settings()? == s
-        let _ = sql.exec("UPDATE settings SET reminder_snooze_minutes=999, wind_down_time='9:99', category_preferences='{'", [])?
+        let _ = sql.exec("UPDATE settings SET reminder_snooze_minutes=999, reminder_time='9:99', category_preferences='{'", [])?
         let back = load_settings()?
-        assert back.snooze == 15 && back.wind_down_time == 1290
+        assert back.snooze == 15 && back.reminder_time == 1230
         assert back.fitness == Settings {}.fitness && back.theme == .Dark
         save_settings(Settings { snooze: 0 }) catch { sql.Error.Usage => return, _ => ? }
         assert false

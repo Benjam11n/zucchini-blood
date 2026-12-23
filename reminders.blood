@@ -4,7 +4,7 @@ namespace zucchini
 const LAST_HOUR: i64 = 1380
 
 @derive(Copy, Eq)
-pub enum Reminder { Daily, CatchUp, LastHour, Missed, Snoozed, WindDown }
+pub enum Reminder { Daily, CatchUp, LastHour, Missed, Snoozed }
 
 /// The day each kind of reminder was last sent.
 @derive(Copy, Eq)
@@ -12,7 +12,6 @@ pub struct ReminderLog {
     reminded: Option<Date> = .None
     warned: Option<Date> = .None
     missed: Option<Date> = .None
-    wound_down: Option<Date> = .None
     snoozed_until: Option<i64> = .None
 }
 
@@ -32,12 +31,11 @@ pub fn Reminder.notice(r: Reminder, snooze: i64) -> Notice {
             title: "Snooze finished"
             body: "Your $snooze-minute Zucchini snooze has ended. You still have habits closing today."
         }
-        .WindDown => Notice { title: "Start wind down", body: "Your wind down routine is ready." }
     }
 }
 
 pub fn Reminder.mascot(r: Reminder) -> str {
-    match r { .LastHour | .Missed | .WindDown => "mascot-sleepy.png", _ => "mascot-reminder.png" }
+    match r { .LastHour | .Missed => "mascot-sleepy.png", _ => "mascot-reminder.png" }
 }
 
 /// Habits that can no longer be finished tomorrow.
@@ -72,17 +70,12 @@ pub fn on_time(log: ReminderLog, s: Settings, last: Moment, at: Moment) -> Optio
     if crossed(LAST_HOUR, last, at) && log.warned != .Some(at.date) { .Some(.LastHour) } else { .None }
 }
 
-pub fn wind_down_due(log: ReminderLog, s: Settings, at: Moment) -> bool {
-    at.minute >= s.wind_down_time && log.wound_down != .Some(at.date)
-}
-
 pub fn ReminderLog.sent(log: ReminderLog, r: Reminder, day: Date) -> ReminderLog {
     let today: Option<Date> = .Some(day)
     match r {
         .Daily | .CatchUp | .Snoozed => ReminderLog { reminded: today, snoozed_until: .None, ..log }
         .LastHour => ReminderLog { warned: today, ..log }
         .Missed => ReminderLog { reminded: today, warned: today, missed: today, snoozed_until: .None, ..log }
-        .WindDown => ReminderLog { wound_down: today, ..log }
     }
 }
 
@@ -92,7 +85,6 @@ struct StoredLog {
     pub warned: Option<Stamp>
     pub missed: Option<Stamp>
     pub snoozed: Option<Stamp>
-    pub wound_down: Option<Stamp>
 }
 
 fn local_day(s: Option<Stamp>) -> Option<Date> needs { std.sys.Clock } fails { std.sys.IoError } {
@@ -102,15 +94,13 @@ fn local_day(s: Option<Stamp>) -> Option<Date> needs { std.sys.Clock } fails { s
 pub fn reminder_log() -> ReminderLog needs { sql.Db, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
     let row = sql.query_one<StoredLog>("""
         SELECT last_reminder_sent_at AS reminded, last_midnight_warning_sent_at AS warned,
-          last_missed_reminder_sent_at AS missed, snoozed_until AS snoozed,
-          (SELECT last_reminder_sent_at FROM wind_down_runtime_state WHERE id=1) AS wound_down
+          last_missed_reminder_sent_at AS missed, snoozed_until AS snoozed
         FROM reminder_runtime_state WHERE id=1
     """, [])?
     ReminderLog {
         reminded: local_day(row.reminded)?
         warned: local_day(row.warned)?
         missed: local_day(row.missed)?
-        wound_down: local_day(row.wound_down)?
         snoozed_until: if row.snoozed is .Some(t) { .Some(t.ms) } else { .None }
     }
 }
@@ -123,7 +113,6 @@ pub fn record_reminder(r: Reminder, ms: i64) needs { sql.Db } fails { sql.Error 
             UPDATE reminder_runtime_state SET last_reminder_sent_at=?1, last_midnight_warning_sent_at=?1,
               last_missed_reminder_sent_at=?1, snoozed_until=NULL
         """
-        .WindDown => "UPDATE wind_down_runtime_state SET last_reminder_sent_at=?1"
     }
     let _ = sql.exec(change, [sql.text(iso(ms))])?
 }

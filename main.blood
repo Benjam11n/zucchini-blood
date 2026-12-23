@@ -32,8 +32,10 @@ fn library_folder() -> str needs { std.sys.Env } {
 fn run(paths: Paths) needs { sql.Db, Snapshots, SQLite, Mac, ui.WindowHost, std.sys.Fs, std.sys.Clock }
     fails { sql.Error, std.sys.IoError } {
     migrate(paths.migrations())?
+    // Before anything else of the system: the tray and the notifications send their clicks there.
+    let signals = Mac.start()
     let app = start(paths)?
-    app.signals = Mac.start()
+    app.signals = signals
     let runner = ui.app.Runner.open<Pane, Msg>()
     defer runner.close()
     runner.set_quit_policy(.Explicit)

@@ -13,7 +13,7 @@ fn Plan.length(plan: Plan, which: Length) -> i64 {
 
 /// A setting that is typed as text. It only changes once the user is done with its box.
 @derive(Copy, Eq)
-pub enum Box { Minutes(Length), Seconds(Length), Cycles, Snooze, ReminderTime, WindDownTime }
+pub enum Box { Minutes(Length), Seconds(Length), Cycles, Snooze, ReminderTime }
 
 /// What is in the one box being typed in.
 @derive(Eq)
@@ -26,7 +26,6 @@ pub fn Settings.text(s: Settings, place: Box) -> str {
         .Cycles => "${s.plan.cycles}"
         .Snooze => "${s.snooze}"
         .ReminderTime => clock(s.reminder_time)
-        .WindDownTime => clock(s.wind_down_time)
     }
 }
 
@@ -40,7 +39,6 @@ pub fn Settings.typed(s: Settings, typing: Typing) -> Settings {
         .Cycles => next.plan.cycles = number ?? s.plan.cycles
         .Snooze => next.snooze = number ?? s.snooze
         .ReminderTime => next.reminder_time = read_clock(typing.text) ?? s.reminder_time
-        .WindDownTime => next.wind_down_time = read_clock(typing.text) ?? s.wind_down_time
     }
     next
 }

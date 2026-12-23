@@ -38,7 +38,6 @@ const commands: Record<string, (w: string[]) => object> = {
     payload: { category, frequency, name, selectedWeekdays: weekdays(Number(mask)), targetCount: Number(target) },
     type: "habit.create",
   }),
-  "delete-step": ([id]) => ({ payload: { actionId: Number(id) }, type: "windDown.deleteAction" }),
   edit: ([id, field, value, target]) => {
     const habitId = Number(id);
     return {
@@ -55,7 +54,6 @@ const commands: Record<string, (w: string[]) => object> = {
   }),
   pause: ([id]) => ({ payload: { habitId: Number(id) }, type: "habit.pause" }),
   regoal: ([id]) => ({ payload: { goalId: Number(id) }, type: "focusQuotaGoal.unarchive" }),
-  "rename-step": ([id, name]) => ({ payload: { actionId: Number(id), name }, type: "windDown.renameAction" }),
   reorder: ([ids = ""]) => ({ payload: { habitIds: ids.split(",").map(Number) }, type: "habit.reorder" }),
   resume: ([id]) => ({ payload: { habitId: Number(id) }, type: "habit.resume" }),
   session: ([timerSessionId, entryKind, seconds]) => ({
@@ -69,9 +67,7 @@ const commands: Record<string, (w: string[]) => object> = {
     type: "focusSession.record",
   }),
   status: ([kind]) => ({ payload: { kind: kind || null }, type: "today.setDayStatus" }),
-  step: ([name]) => ({ payload: { name }, type: "windDown.createAction" }),
   toggle: ([id]) => ({ payload: { habitId: Number(id) }, type: "habit.toggle" }),
-  "toggle-step": ([id]) => ({ payload: { actionId: Number(id) }, type: "windDown.toggleAction" }),
   unarchive: ([id]) => ({ payload: { habitId: Number(id) }, type: "habit.unarchive" }),
   ungoal: ([id]) => ({ payload: { goalId: Number(id) }, type: "focusQuotaGoal.archive" }),
 };
@@ -102,7 +98,6 @@ for (const category of ["nutrition", "productivity", "fitness"])
   print(`category ${category} ${today.categoryStreaks[category].currentStreak}`);
 for (const c of today.habitCarryovers) print(`carry ${c.id} ${c.sourceDate} ${c.completed}`);
 for (const g of today.focusQuotaGoals) print(`goal ${g.frequency} ${g.completedMinutes}/${g.targetMinutes}`);
-for (const a of today.windDown.actions) print(`step ${a.id} ${a.name} ${a.completed}`);
 for (const day of service.read({ type: "history.summary" })) {
   const s = day.summary;
   const verdict =

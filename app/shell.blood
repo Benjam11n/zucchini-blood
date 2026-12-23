@@ -72,7 +72,6 @@ fn draw_page(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     match app.page {
         .Today => draw_today(app, mut v, w, p)
         .Focus => draw_focus(app, mut v, w, p)
-        .WindDown => draw_wind_down(app, mut v, w, p)
         .Insights => draw_insights(app, mut v, w, p)
         .History => draw_history(app, mut v, w, p)
         .Settings => draw_settings(app, mut v, w, p)

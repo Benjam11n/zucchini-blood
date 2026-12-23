@@ -15,7 +15,6 @@ fn App.tick(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs, std.sys.Cl
     app.advance_timer()?
     if app.prefs.due is .Some(due) && due <= app.at.ms { app.store_settings()? }
     app.remind(on_time(app.reminders, app.settings, last, app.at))?
-    app.remind_wind_down()?
 }
 
 fn App.drop_expired(mut app: App) {
@@ -62,7 +61,7 @@ fn App.reset_timer(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock 
 fn App.advance_timer(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
     let .Some(turn) = app.focus.timer.advance(app.settings.plan, app.at.ms) else { return }
     app.set_timer(turn.timer.clone())?
-    app.notify(turn.notice.title, turn.notice.body, "", false)
+    app.notify(turn.notice.title, turn.notice.body, "")
     if turn.session is .Some(s) { app.record(s)? }
 }
 
@@ -75,7 +74,7 @@ fn App.record(mut app: App, s: Session) needs { sql.Db, Mac, std.sys.Fs, std.sys
 }
 
 /// Sends a reminder that is due, unless nothing is left to do today.
-fn App.remind(mut app: App, due: Option<Reminder>) needs { sql.Db, Mac, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+fn App.remind(mut app: App, due: Option<Reminder>) needs { sql.Db, Mac } fails { sql.Error } {
     let .Some(reminder) = due else { return }
     if !closing_today(app.board.today.habits, app.at.date) {
         if app.reminders.snoozed_until.is_some() { app.snooze_until(.None)? }
@@ -84,14 +83,9 @@ fn App.remind(mut app: App, due: Option<Reminder>) needs { sql.Db, Mac, std.sys.
     app.send_reminder(reminder)?
 }
 
-fn App.remind_wind_down(mut app: App) needs { sql.Db, Mac } fails { sql.Error } {
-    if app.board.steps.is_empty() || wound_down(app.board.steps) { return }
-    if wind_down_due(app.reminders, app.settings, app.at) { app.send_reminder(.WindDown)? }
-}
-
 fn App.send_reminder(mut app: App, reminder: Reminder) needs { sql.Db, Mac } fails { sql.Error } {
     let notice = reminder.notice(app.settings.snooze)
-    app.notify(notice.title, notice.body, reminder.mascot(), reminder == .WindDown)
+    app.notify(notice.title, notice.body, reminder.mascot())
     record_reminder(reminder, app.at.ms)?
     app.reminders = app.reminders.sent(reminder, app.at.date)
 }
@@ -104,7 +98,6 @@ fn App.snooze_until(mut app: App, until: Option<i64>) needs { sql.Db } fails { s
 /// Makes up for reminders and backups that were due while the app could not run.
 fn App.make_up(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
     app.remind(catch_up(app.reminders, app.settings, app.at))?
-    app.remind_wind_down()?
     let backup: Option<bool> = try run_backup_if_due(app.settings.backup, app.paths.backups(), app.at.ms)
     if backup.is_none() { app.warn("The automatic backup did not work.") }
 }
@@ -119,9 +112,9 @@ fn App.answer_signal(mut app: App, mut cmds: ui.Cmds<Msg>) needs { sql.Db, Snaps
             app.snooze_until(.Some(app.at.ms + app.settings.snooze * 60_000))?
         }
         .Quit => cmds.quit()
-        .WindDown => { app.come_forward(); app.open(.WindDown)? }
         .Wake => { app.tick()?; app.make_up()? }
         .Theme => app.night = Mac.dark() == 1
+        .Permission => app.muted = Mac.notifications_blocked() == 1
         .Color(color) => app.set_picked_color(color)
     }
 }
