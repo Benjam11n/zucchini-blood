@@ -1,0 +1,160 @@
+namespace zucchini
+
+@derive(Copy)
+pub struct ReviewDay { date: Date, score: Score, verdict: Verdict }
+
+@derive(Copy, Eq)
+pub enum Slot { Free, Missed, Partial, Complete }
+
+pub struct HabitReview {
+    name: str
+    category: Category
+    frequency: Frequency
+    order: i64
+    score: Score
+}
+
+pub fn HabitReview.missed(h: HabitReview) -> u64 { h.score.total - h.score.done }
+
+/// One habit's week, Monday first.
+pub struct HabitWeek { habit: HabitReview, slots: [Slot; 7] }
+
+/// A finished week from Monday to Sunday.
+pub struct Review {
+    week: Period
+    score: Score
+    days: Vec<ReviewDay>
+    tracked: u64
+    perfect: u64
+    frozen: u64
+    rest: u64
+    sick: u64
+    streak: Option<u64>
+    minutes: i64
+    /// Best first.
+    habits: Vec<HabitReview>
+    /// At most five, worst first.
+    missed: Vec<HabitReview>
+    /// Lowest completion first.
+    grid: Vec<HabitWeek>
+}
+
+@derive(Copy)
+pub struct WeekScore { week: Period, percent: u64, minutes: i64 }
+
+pub fn week_of(d: Date) -> Period { Period { start: d.monday(), end: d.monday().plus(6) } }
+
+/// "Dec 14 - Dec 20"
+pub fn Period.span_label(p: Period) -> str { "${p.start.label("%b")} ${p.start.day()} - ${p.end.label("%b")} ${p.end.day()}" }
+
+fn habit_reviews(marks: [Mark]) -> Vec<HabitReview> {
+    let out: Vec<HabitReview> = []
+    for group in by_habit(marks) {
+        let last = group[group.len() - 1]
+        let score = Score {}
+        for m in group { score.done += m.score().done; score.total += m.score().total }
+        out.push(HabitReview {
+            name: last.name.clone(), category: last.category, frequency: last.frequency, order: last.order, score
+        })
+    }
+    out
+}
+
+fn by_order(a: HabitReview, b: HabitReview) -> Ordering { a.order.cmp(b.order).then(lower(a.name).cmp(lower(b.name))) }
+
+fn slots(marks: [Mark], habit: i64, week: Period) -> [Slot; 7] {
+    let row: [Slot; 7] = [Slot.Free; 7]
+    for m in marks {
+        if m.habit != habit || !week.has(m.end) { continue }
+        row[(m.end.days - week.start.days).to_u64()] = if m.done() { .Complete } else if m.count > 0 { .Partial } else { .Missed }
+    }
+    row
+}
+
+pub fn review(week: Period) -> Review needs { sql.Db } fails { sql.Error } {
+    let r = records(week)?
+    let daily: Vec<Mark> = [m.clone() for m in r.marks if m.frequency == .Daily]
+    let days: Vec<ReviewDay> = []
+    for i in 0i64..7 {
+        let date = week.start.plus(i)
+        let score = Score {}
+        for m in daily { if m.end == date { score.add(m.completed) } }
+        let found = r.days.find_index(|d| d.date == date)
+        let verdict = if score.total == 0 { Verdict.Empty } else if found is .Some(at) { r.days[at].verdict(false) } else { Verdict.Missed }
+        days.push(ReviewDay { date, score, verdict })
+    }
+    let habits = habit_reviews(r.marks)
+    habits.sort_by(|a, b| b.score.percent().cmp(a.score.percent()).then(by_order(a, b)))
+    let missed: Vec<HabitReview> = [h.clone() for h in habits if h.missed() > 0]
+    missed.sort_by(|a, b| b.missed().cmp(a.missed()).then(a.score.percent().cmp(b.score.percent())).then(by_order(a, b)))
+    missed.truncate(5)
+    let grid: Vec<HabitWeek> = []
+    for group in by_habit(daily) {
+        for habit in habit_reviews(group) { grid.push(HabitWeek { habit: habit.clone(), slots: slots(daily, group[0].habit, week) }) }
+    }
+    grid.sort_by(|a, b| a.habit.score.percent().cmp(b.habit.score.percent()).then(b.habit.missed().cmp(a.habit.missed()))
+        .then(b.habit.score.total.cmp(a.habit.score.total)).then(by_order(a.habit, b.habit)))
+    Review {
+        week
+        score: score_in(r.marks, week)
+        days: move days
+        tracked: r.days.len()
+        perfect: r.count(week, |d| d.complete).to_u64()
+        frozen: r.count(week, |d| d.frozen).to_u64()
+        rest: r.count(week, |d| d.status == .Some(.Rest)).to_u64()
+        sick: r.count(week, |d| d.status == .Some(.Sick)).to_u64()
+        streak: if r.days.is_empty() { .None } else { .Some(r.days[r.days.len() - 1].streak) }
+        minutes: r.minutes(week)
+        habits: move habits
+        missed: move missed
+        grid: move grid
+    }
+}
+
+@derive(Copy, sql.Row)
+struct Tracked { pub first: Option<Date>, pub last: Option<Date> }
+
+/// Every finished week with something in it, newest first.
+pub fn reviewed_weeks(today: Date) -> Vec<WeekScore> needs { sql.Db } fails { sql.Error } {
+    let latest = week_of(today.plus(-7))
+    let range = sql.query_one<Tracked>("""
+        SELECT min(a) AS first, max(b) AS last FROM (
+          SELECT min(period_start) a, max(period_end) b FROM habit_period_status
+          UNION ALL SELECT min(date), max(date) FROM daily_summary)
+    """, [])?
+    let .Some(first) = range.first else { return [] }
+    if first.days > latest.end.days { return [] }
+    let r = records(Period { start: first.monday(), end: latest.end })?
+    let weeks: Vec<WeekScore> = []
+    let start = latest.start
+    while start.days >= first.monday().days {
+        let week = week_of(start)
+        let score = score_in(r.marks, week)
+        if score.total > 0 || r.count(week, |_d| true) > 0 {
+            weeks.push(WeekScore { week, percent: score.percent(), minutes: r.minutes(week) })
+        }
+        start = start.plus(-7)
+    }
+    weeks
+}
+
+test "a week is graded from its snapshots" {
+    provide { std.sys.SystemFs, SQLite, Database(":memory:", .Edit) } {
+        migrate("migrations")?
+        let monday = date("2026-12-14")?
+        let at = Moment { date: monday, ms: millis("2026-12-14T12:00:00Z")?, minute: 720 }
+        create_habit(HabitDraft { name: "Read" }, at)?
+        create_habit(HabitDraft { name: "Run", frequency: .Weekly, target: 4 }, at)?
+        toggle_habit(1, at)?
+        change_progress(2, 1, at)?
+        sync_days(monday.plus(7))?
+        let weeks = reviewed_weeks(monday.plus(8))?
+        assert weeks[0].week.span_label() == "Dec 14 - Dec 20"
+        let r = review(weeks[0].week)?
+        assert r.habits.len() == 2 && r.grid.len() == 1
+        assert r.score == Score { done: 2, total: 11 }
+        assert r.days[0].verdict == .Complete && r.days[1].verdict == .Excused(.Moved)
+        assert r.missed[0].name == "Read" && r.perfect == 1
+        assert r.grid[0].slots[0] is .Complete && r.grid[0].slots[6] is .Missed
+    }
+}

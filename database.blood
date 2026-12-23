@@ -92,16 +92,19 @@ pub service Snapshots {
     fn import_from(path: str) fails { sql.Error }
 }
 
-fn connect(path: str) -> u64 needs { SQLite } fails { sql.Error } {
-    let handle = SQLite.open(path, 0)
+@derive(Copy, Eq)
+pub enum Access { Edit, Read }
+
+fn connect(path: str, access: Access) -> u64 needs { SQLite } fails { sql.Error } {
+    let handle = SQLite.open(path, if access == .Read { 1 } else { 0 })
     if handle == 0 { fail .Connection }
     handle
 }
 
 fn disconnect(db: u64) needs { SQLite } { SQLite.close(db) }
 
-pub layer Database(path: str): sql.Db, Snapshots needs { SQLite } fails { sql.Error } {
-    let db: u64 = connect(path)?
+pub layer Database(path: str, access: Access): sql.Db, Snapshots needs { SQLite } fails { sql.Error } {
+    let db: u64 = connect(path, access)?
     defer disconnect(db)
 
     fn dialect() -> sql.Dialect { .Sqlite }

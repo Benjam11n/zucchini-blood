@@ -12,13 +12,7 @@ pub struct Moment {
 }
 
 pub fn now() -> Moment needs { std.sys.Clock } fails { std.sys.IoError } {
-    let instant = std.sys.Clock.wall()
-    let wall = std.time.local(instant)?
-    Moment {
-        date: Date { days: std.time.days_from_civil(wall.date) }
-        ms: instant.ns / 1_000_000
-        minute: wall.time.hour.to_i64() * 60 + wall.time.minute.to_i64()
-    }
+    local(std.sys.Clock.wall().ns / 1_000_000)?
 }
 
 pub fn iso(ms: i64) -> str {
@@ -32,6 +26,29 @@ pub fn millis(value: str) -> i64 fails { sql.Error } {
     t.ns / 1_000_000
 }
 
+/// An instant stored as UTC text, in milliseconds since 1970.
+@derive(Copy, Eq, Ord)
+pub struct Stamp { ms: i64 }
+
+impl sql.FromVal for Stamp {
+    fn from_val(v: sql.Val) -> Stamp fails { sql.Error } {
+        let .Text(s) = v else { fail .Decode }
+        Stamp { ms: millis(s)? }
+    }
+}
+
+pub fn Stamp.value(s: Stamp) -> sql.Val { sql.text(iso(s.ms)) }
+
+/// The local wall clock at an instant.
+pub fn local(ms: i64) -> Moment needs { std.sys.Clock } fails { std.sys.IoError } {
+    let wall = std.time.local(std.time.Timestamp { ns: ms * 1_000_000 })?
+    Moment {
+        date: Date { days: std.time.days_from_civil(wall.date) }
+        ms
+        minute: wall.time.hour.to_i64() * 60 + wall.time.minute.to_i64()
+    }
+}
+
 pub fn date(value: str) -> Date fails { sql.Error } {
     let d = std.time.parse_date(value) catch { std.Malformed { .. } => fail .Decode }
     if d.year < 1678 || d.year > 2261 { fail .Decode }
@@ -42,10 +59,12 @@ pub fn Date.civil(d: Date) -> std.time.Date {
     std.time.civil_from_days(d.days)
 }
 
+pub fn Date.year(d: Date) -> i64 { d.civil().year.to_i64() }
 pub fn Date.key(d: Date) -> str { std.time.format_date(d.civil()) }
 pub fn Date.plus(d: Date, n: i64) -> Date { Date { days: d.days + n } }
 pub fn Date.weekday(d: Date) -> u64 { ((d.days % 7 + 11) % 7).to_u64() }
 pub fn Date.sunday(d: Date) -> Date { d.plus(-d.weekday().to_i64()) }
+pub fn Date.monday(d: Date) -> Date { d.plus(-((d.weekday() + 6) % 7).to_i64()) }
 pub fn Date.first(d: Date) -> Date { d.plus(1 - d.civil().day.to_i64()) }
 pub fn Date.months(d: Date, n: i64) -> Date {
     Date { days: std.time.days_from_civil(std.time.add_months(d.civil(), n)) }
@@ -54,6 +73,8 @@ pub fn Date.label(d: Date, pattern: str) -> str {
     let midnight = std.time.utc(std.time.Timestamp { ns: 0 })
     std.time.format_civil(std.time.DateTime { date: d.civil(), time: midnight.time }, pattern)
 }
+
+pub fn Date.day(d: Date) -> u64 { d.civil().day.to_u64() }
 
 @derive(Copy, Eq, Show)
 pub enum Frequency { Daily, Weekly, Monthly }
@@ -76,6 +97,8 @@ pub fn Frequency.limit(f: Frequency) -> i64 {
 
 @derive(Copy, Eq)
 pub struct Period { start: Date, end: Date }
+
+pub fn Period.has(p: Period, d: Date) -> bool { d.days >= p.start.days && d.days <= p.end.days }
 
 pub fn period(f: Frequency, d: Date) -> Period {
     match f {

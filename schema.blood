@@ -30,6 +30,7 @@ pub fn migrate(folder: str) needs { sql.Db, std.sys.Fs } fails { sql.Error } {
         INSERT OR IGNORE INTO reminder_runtime_state(id) VALUES(1);
         INSERT OR IGNORE INTO wind_down_runtime_state(id) VALUES(1);
     """)?
+    if sql.scalar<i64>("SELECT count(*) FROM settings", [])? == 0 { save_settings(Settings {})? }
     sql.Db.commit(tx)?
 }
 
@@ -41,7 +42,7 @@ pub fn tables() -> Vec<str> {
 }
 
 test "all released migrations, repeat startup and future-version protection" {
-    provide { std.sys.SystemFs, SQLite, Database(":memory:") } {
+    provide { std.sys.SystemFs, SQLite, Database(":memory:", .Edit) } {
         migrate("migrations")?
         migrate("migrations")?
         assert sql.scalar<i64>("SELECT count(*) FROM __drizzle_migrations", [])? == 23

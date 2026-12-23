@@ -282,22 +282,39 @@ pub fn reorder(ids: [i64]) needs { sql.Db } fails { sql.Error } {
     }
 }
 
-pub fn status_on(day: Date) -> Option<str> needs { sql.Db } fails { sql.Error } {
-    sql.scalar_opt<str>("SELECT kind FROM day_status WHERE date=?", [sql.text(day.key())])?
+/// Why an unfinished day does not break the streak.
+@derive(Copy, Eq)
+pub enum Excuse { Rest, Sick, Moved }
+
+pub fn Excuse.name(e: Excuse) -> str {
+    match e { .Rest => "rest", .Sick => "sick", .Moved => "rescheduled" }
 }
 
-pub fn set_status(day: Date, kind: str, timestamp: str) needs { sql.Db } fails { sql.Error } {
-    if kind.is_empty() {
-        let _ = sql.exec("DELETE FROM day_status WHERE date=?", [sql.text(day.key())])?
-    } else {
-        if kind != "sick" && kind != "rest" && kind != "rescheduled" { fail .Usage }
-        let _ = sql.exec("INSERT OR REPLACE INTO day_status(date,kind,created_at) VALUES(?,?,?)",
-            [sql.text(day.key()), sql.text(kind), sql.text(timestamp)])?
+impl sql.FromVal for Excuse {
+    fn from_val(v: sql.Val) -> Excuse fails { sql.Error } {
+        let .Text(s) = v else { fail .Decode }
+        for e in [Excuse.Rest, .Sick, .Moved] { if s == e.name() { return e } }
+        fail .Decode
+    }
+}
+
+/// Rest and sick days are chosen; a moved day is only ever the result of settling it.
+pub fn day_off(status: Option<Excuse>) -> bool { status == .Some(.Rest) || status == .Some(.Sick) }
+
+pub fn status_on(day: Date) -> Option<Excuse> needs { sql.Db } fails { sql.Error } {
+    sql.scalar_opt<Excuse>("SELECT kind FROM day_status WHERE date=?", [sql.text(day.key())])?
+}
+
+pub fn set_status(day: Date, status: Option<Excuse>, ms: i64) needs { sql.Db } fails { sql.Error } {
+    let _ = match status {
+        .Some(e) => sql.exec("INSERT OR REPLACE INTO day_status(date,kind,created_at) VALUES(?,?,?)",
+            [sql.text(day.key()), sql.text(e.name()), sql.text(iso(ms))])?
+        .None => sql.exec("DELETE FROM day_status WHERE date=?", [sql.text(day.key())])?
     }
 }
 
 test "editing keeps progress, and only a new schedule restarts the period" {
-    provide { std.sys.SystemFs, SQLite, Database(":memory:") } {
+    provide { std.sys.SystemFs, SQLite, Database(":memory:", .Edit) } {
         migrate("migrations")?
         let d = date("2026-12-23")?
         let at = Moment { date: d, ms: millis("2026-12-23T10:00:00Z")?, minute: 600 }

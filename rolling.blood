@@ -66,7 +66,7 @@ pub fn daily_scores(habits: [Routine], d: Date) -> Rings {
 
 pub struct Checklist {
     day: Date
-    status: str
+    status: Option<Excuse>
     habits: Vec<Routine>
     carried: Vec<Carry>
     rings: Rings
@@ -87,31 +87,31 @@ fn missing(carried: [Carry]) -> bool {
 pub fn checklist(day: Date) -> Checklist needs { sql.Db } fails { sql.Error } {
     let habits = routines(day)?
     let carried = carryovers(day)?
-    let status = status_on(day)?.unwrap_or("")
+    let status = status_on(day)?
     let rings = daily_scores(habits, day)
     let closed = rolling()?.streak()
-    let complete = status.is_empty() && rings.total().complete() && (closed.current == 0 || !missing(carried))
+    let complete = status.is_none() && rings.total().complete() && (closed.current == 0 || !missing(carried))
     let streak = preview(closed, complete)
     let runs = [0u64; 3]
     for run in sql.query_as<CategoryRun>("SELECT * FROM category_streak_state", [])? {
         runs[run.category.index()] = run.current_streak
     }
-    if status != "sick" && status != "rest" {
+    if !day_off(status) {
         for cat in categories() {
             let i = cat.index()
             if rings.scores[i].complete() && (runs[i] == 0 || !blocked_by_carry(carried, cat)) { runs[i] += 1 }
         }
     }
-    Checklist { day, habits: move habits, carried: move carried, status: move status, streak, rings, category_runs: runs }
+    Checklist { day, habits: move habits, carried: move carried, status, streak, rings, category_runs: runs }
 }
 
 /// Only an unfinished day with no outstanding carry may be moved. A second miss
 /// still carries the new work forward, but must spend a freeze or reset.
 fn close_day(day: Date, state: Streak, score: Score, pending: bool) -> Streak needs { sql.Db } fails { sql.Error } {
-    let status = status_on(day)?.unwrap_or("")
+    let status = status_on(day)?
     let stamp = "${day.key()}T23:59:59.000"
     let unfinished = score.done < score.total
-    if status != "rest" && status != "sick" {
+    if !day_off(status) {
         if unfinished {
             let _ = sql.exec("""
                 INSERT OR IGNORE INTO habit_carryovers(habit_id,source_date,target_date,created_at)
@@ -119,20 +119,24 @@ fn close_day(day: Date, state: Streak, score: Score, pending: bool) -> Streak ne
                 WHERE p.frequency='daily' AND p.period_start=? AND p.completed=0 AND h.is_archived=0
             """, [sql.text(day.plus(1).key()), sql.text(stamp), sql.text(day.key())])?
         }
-        let next = if unfinished && !pending { "rescheduled" } else { "" }
-        if next != status { set_status(day, next, stamp)?; status = next.clone() }
+        let next: Option<Excuse> = if unfinished && !pending { .Some(.Moved) } else { .None }
+        if next != status { set_status(day, next, millis("${stamp}Z")?)?; status = next }
     }
-    if score.total == 0 && !pending && status.is_empty() { return state }
-    let outcome: Day = if status == "rest" { .Rest } else if status == "sick" { .Sick }
-        else if status == "rescheduled" { .Rescheduled }
-        else if score.complete() && (!pending || state.current == 0) { .Complete } else { .Missed }
+    if score.total == 0 && !pending && status.is_none() { return state }
+    let outcome: Day = match status {
+        .Some(.Rest) => .Rest
+        .Some(.Sick) => .Sick
+        .Some(.Moved) => .Rescheduled
+        .None => if score.complete() && (!pending || state.current == 0) { .Complete } else { .Missed }
+    }
     let result = settle(state, outcome)
     let _ = sql.exec("""
         INSERT OR REPLACE INTO daily_summary
           (date, all_completed, completed_at, day_status, freeze_used, streak_count_after_day)
         VALUES (?1, ?2, CASE WHEN ?2 THEN coalesce((SELECT completed_at FROM daily_summary WHERE date=?1),?3) END,
-                nullif(?4,''),?5,?6)
-    """, [sql.text(day.key()), sql.bool(outcome == .Complete), sql.text(stamp), sql.text(status),
+                ?4,?5,?6)
+    """, [sql.text(day.key()), sql.bool(outcome == .Complete), sql.text(stamp),
+         if status is .Some(e) { sql.text(e.name()) } else { sql.Val.Null },
          sql.bool(result.spent_freeze), sql.int(result.streak.current.to_i64())])?
     result.streak
 }
@@ -147,7 +151,7 @@ fn snapshot_scores(day: Date) -> Rings needs { sql.Db } fails { sql.Error } {
     rings
 }
 
-fn advance_categories(day: Date, carried: [Carry], status: str, runs: [CategoryRun]) needs { sql.Db } fails { sql.Error } {
+fn advance_categories(day: Date, carried: [Carry], status: Option<Excuse>, runs: [CategoryRun]) needs { sql.Db } fails { sql.Error } {
     let rings = snapshot_scores(day)?
     for c in categories() {
         let run: u64 = 0
@@ -162,9 +166,9 @@ fn advance_categories(day: Date, carried: [Carry], status: str, runs: [CategoryR
         }
         if settled { continue }
         let score = rings.scores[c.index()]
-        if status != "rest" && status != "sick" && score.total > 0 {
+        if !day_off(status) && score.total > 0 {
             if score.complete() && (run == 0 || !blocked_by_carry(carried, c)) { run += 1 }
-            else if status != "rescheduled" { run = 0 }
+            else if status != .Some(.Moved) { run = 0 }
         }
         let _ = sql.exec("INSERT OR REPLACE INTO category_streak_state(category,current_streak,best_streak,last_evaluated_date) VALUES(?,?,?,?)",
             [sql.text(c.name()), sql.int(run.to_i64()), sql.int(std.num.max(best,run).to_i64()), sql.text(day.key())])?
@@ -225,9 +229,9 @@ pub fn sync_days(today: Date) needs { sql.Db } fails { sql.Error } {
         if n >= next.days {
             state = close_day(d, state, daily_scores(habits,d).total(), missing(carried))?
         }
-        let status = status_on(d)?.unwrap_or("")
+        let status = status_on(d)?
         let frozen = sql.scalar_opt<bool>("SELECT freeze_used FROM daily_summary WHERE date=?", [sql.text(d.key())])?.unwrap_or(false)
-        advance_habits(d, habits, carried, !status.is_empty() || frozen, habit_runs)?
+        advance_habits(d, habits, carried, status.is_some() || frozen, habit_runs)?
         advance_categories(d, carried, status, cat_runs)?
         habit_runs = sql.query_as<HabitRun>("SELECT * FROM habit_streak_state", [])?
         cat_runs = sql.query_as<CategoryRun>("SELECT * FROM category_streak_state", [])?
@@ -239,7 +243,7 @@ pub fn sync_days(today: Date) needs { sql.Db } fails { sql.Error } {
 }
 
 test "carry, freeze, rest, sick, and idempotent rollover preserve the Electron rules" {
-    provide { std.sys.SystemFs, SQLite, Database(":memory:") } {
+    provide { std.sys.SystemFs, SQLite, Database(":memory:", .Edit) } {
         migrate("migrations")?
         let d = date("2026-12-01")?
         let at = Moment { date: d, ms: millis("2026-12-01T12:00:00Z")?, minute: 720 }
@@ -247,14 +251,14 @@ test "carry, freeze, rest, sick, and idempotent rollover preserve the Electron r
         toggle_habit(1, at)?
         assert checklist(d)?.streak == Streak { current: 1, best: 1, freezes: 1 }
         sync_days(d.plus(2))?
-        assert status_on(d.plus(1))?.unwrap_or("") == "rescheduled"
+        assert status_on(d.plus(1))? == .Some(.Moved)
         assert checklist(d.plus(2))?.carried.len() == 1
         sync_days(d.plus(3))?
         sync_days(d.plus(3))?
         assert checklist(d.plus(3))?.streak == Streak { current: 1, best: 1, freezes: 0 }
         assert sql.scalar<i64>("SELECT count(*) FROM daily_summary", [])? == 3
-        set_status(d.plus(3), "rest", iso(at.ms))?
-        set_status(d.plus(4), "sick", iso(at.ms))?
+        set_status(d.plus(3), .Some(.Rest), at.ms)?
+        set_status(d.plus(4), .Some(.Sick), at.ms)?
         sync_days(d.plus(5))?
         assert checklist(d.plus(5))?.streak.current == 1
         assert checklist(d.plus(5))?.carried.is_empty()
