@@ -13,7 +13,7 @@ fn data_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
                 button(mut v, "do", a.label, Look { variant: .Outline, size: .Small, icon: .Some(a.icon) }, p, .Data(a.action))
             }
         }
-        let note = "Delete this device's local Zucchini data and restart with a fresh database."
+        let note = "Delete this device's local Zucchini data and start with a fresh database."
         setting_row(mut v, "clear", "Clear data", note, .None, 106.0, inner, p) { mut v =>
             button(mut v, "do", "Clear data", Look { variant: .Destructive, size: .Small, icon: .Some(.Trash2) }, p, .Show(.ClearData))
         }
@@ -67,7 +67,7 @@ fn cadence_select(app: App, mut v: ui.View<Msg>, p: Palette) {
 fn clear_dialog(mut v: ui.View<Msg>, p: Palette) {
     let head = DialogHead {
         title: "Clear local data"
-        note: "Delete all local Zucchini data on this device and restart with a clean database."
+        note: "Delete all local Zucchini data on this device and start with a clean database."
         gap: 24.0
     }
     let w = std.num.min(v.vp().w * 0.92, head.widest) - 50.0
@@ -77,7 +77,7 @@ fn clear_dialog(mut v: ui.View<Msg>, p: Palette) {
             warning(mut v, "This permanently deletes local data.", text, w, 16.0, p)
             v.row("buttons", ui.Box { gap: 8.0, justify: .End }) { mut v =>
                 button(mut v, "cancel", "Cancel", Look { variant: .Outline }, p, .CloseDialog)
-                button(mut v, "clear", "Clear data and restart", Look { variant: .Destructive }, p, .Data(.Clear))
+                button(mut v, "clear", "Clear all data", Look { variant: .Destructive }, p, .Data(.Clear))
             }
         }
     }
@@ -123,11 +123,11 @@ fn restore_dialog(app: App, b: BackupPreview, modified: str, mut v: ui.View<Msg>
                 }
             }
             backup_habits(app, b, mut v, p)
-            let text = "Zucchini will create a restore point, replace your local database, then restart."
+            let text = "Zucchini will create a restore point, then replace your local database."
             warning(mut v, "This replaces current local data.", text, w, 12.0, p)
             v.row("buttons", ui.Box { gap: 8.0, justify: .End, pad: ui.Insets.xy(0.0, 4.0) }) { mut v =>
                 button(mut v, "cancel", "Cancel", Look { variant: .Outline }, p, .CloseDialog)
-                button(mut v, "restore", "Restore and restart", Look {}, p, .Data(.Restore))
+                button(mut v, "restore", "Restore", Look {}, p, .Data(.Restore))
             }
         }
     }

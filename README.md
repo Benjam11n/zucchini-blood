@@ -1,27 +1,32 @@
 # Zucchini Blood
 
-A local macOS prototype of Zucchini, built with Blood 0.0.19, its native UI toolkit and sql.sqlite. The app tracks daily habits. Type a name and press Return or click Add habit. Toggle the row to complete or undo it.
+The Zucchini habit tracker, rewritten in Blood 0.0.19 with its native UI toolkit and SQLite. It has the pages of the Electron app: Today, Focus, Wind Down, Insights, History with the weekly review, and Settings, plus the habit manager and the floating focus widget.
 
 ## Run
 
-On this machine the pinned compiler is installed under the ignored .tools directory. A fresh checkout needs Blood 0.0.19 on PATH and Xcode Command Line Tools.
+On this machine the pinned compiler is in the ignored `.tools` folder. A fresh checkout needs Blood 0.0.19 on PATH and the Xcode Command Line Tools.
 
 ```sh
 export PATH="$PWD/.tools/bin:$PATH"
 blood pkg fetch
-blood test
-blood check
-blood lint
 ./build-mac.sh
 open "Zucchini Blood.app"
 ```
 
-The build script creates an ad hoc signed development bundle for local testing. Quit the app before rebuilding. The app keeps its own SQLite database under `~/Library/Application Support/Zucchini Blood/prototype.sqlite`. Use disposable data. The schema is experimental and the app never opens or imports the Electron database.
+Quit the app before rebuilding. `zucchini --data FOLDER` keeps its data in another folder, for tests.
 
-## Behavior
+## Data
 
-The current streak includes a preview for today when every daily habit is complete. Unchecking a habit removes that preview. Past days are replayed against the habits that existed on each day. Every seventh and thirtieth completion in a streak earns a freeze, with both awards on day 210. A missed day spends one available freeze on an active streak before it can reset. The app checks the local date every 30 seconds and before changes.
+The app has its own database, `~/Library/Application Support/Zucchini Blood/zucchini.db`. It never opens the one of the Electron app. To bring data over, use Export backup in the Electron app's settings and Choose backup in this one. The data that a restore replaces stays beside the database as `zucchini-before-import-….db`.
 
-## Scope
+## Layout
 
-The prototype supports creating daily habits and toggling completion. Editing, archiving, other schedules, excused-day controls, history, focus, reminders, backups, updates and migration of existing data are future work. Windows support has not been tested. Before importing real data, test migration and round trips against copies of historical databases and compare outputs with the Electron implementation.
+The files at the root hold the rules and the SQL, and know nothing of windows. `kit/` draws general parts such as buttons and charts, `screens/` draws the pages, and `app/` holds the state, the messages and the main loop. `native/mac.m` has what the toolkit lacks: tray, notifications, dialogs and login item. `dev/` has tools to draw pages without a window, run scripted clicks and compare the rules with the Electron service (`tools/parity/check.py`).
+
+## Differences
+
+- macOS only. Windows has not been tried.
+- There is no updater. The Electron app's only works on Windows.
+- Restoring and clearing data take effect at once, without a restart.
+- The year in History opens at the chosen day instead of in January.
+- Pausing a habit pauses only that habit, and every completed focus block is recorded. The Electron app gets both wrong.
