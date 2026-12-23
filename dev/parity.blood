@@ -1,0 +1,129 @@
+namespace zucchini_dev
+
+pub fn replay(script: str) needs { sql.Db, std.sys.Clock, std.sys.Stdio } fails { sql.Error, std.sys.IoError } {
+    let at = zucchini.local(0)?
+    for line in script.trim().lines() {
+        let words = line.split("|")
+        at = zucchini.local(zucchini.millis(words[0])?)?
+        replay_line(words, at) catch { sql.Error.NotFound => (), _ => ? }
+    }
+    zucchini.settle_days(at.date)?
+    report(at.date)?
+}
+
+fn number(words: [str], i: u64) -> i64 { std.num.parse_i64(words[i]) ?? 0 }
+
+fn category(name: str) -> zucchini.Category fails { sql.Error } { sql.FromVal.from_val<zucchini.Category>(sql.text(name))? }
+
+fn replay_line(w: [str], at: zucchini.Moment) needs { sql.Db, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+    let id = if w.len() > 2 { number(w, 2) } else { 0 }
+    let command: zucchini.Command = match w[1] {
+        "create" => .CreateHabit(zucchini.HabitDraft {
+            name: w[2].clone(), category: category(w[3])?, frequency: zucchini.frequency(w[4])?
+            weekdays: zucchini.Weekdays { mask: number(w, 5).to_u8() }, target: number(w, 6)
+        })
+        "edit" => .EditHabit(id, edited(w, at.date)?)
+        "toggle" => .ToggleHabit(id)
+        "adjust" => .Progress { habit: id, delta: number(w, 3) }
+        "pause" => {
+            for h in zucchini.routines(at.date)? { if h.id == id && h.paused { fail .Usage } }
+            .Pause(id)
+        }
+        "resume" => .Resume(id)
+        "archive" => .Archive(id)
+        "unarchive" => .Unarchive(id)
+        "reorder" => .Reorder([std.num.parse_i64(n) ?? 0 for n in w[2].split(",")])
+        "status" => .SetStatus(match w[2] { "sick" => .Some(.Sick), "rest" => .Some(.Rest), _ => .None })
+        "carry" => .ToggleCarry { habit: id, source: zucchini.date(w[3])? }
+        "goal" => .SetGoal(zucchini.frequency(w[2])?, number(w, 3))
+        "ungoal" => .ArchiveGoal(id)
+        "regoal" => .RestoreGoal(id)
+        "step" => .AddStep(w[2].clone())
+        "rename-step" => .RenameStep(id, w[3].clone())
+        "delete-step" => .DeleteStep(id)
+        "toggle-step" => .ToggleStep(id)
+        "session" => .Record(zucchini.Session {
+            set: w[2].clone(), kind: if w[3] == "partial" { .Partial } else { .Completed }
+            started: zucchini.Stamp { ms: at.ms - number(w, 4) * 1000 }, ended: zucchini.Stamp { ms: at.ms }, seconds: number(w, 4)
+        }, at.date)
+        _ => fail .Usage
+    }
+    zucchini.execute(command, at)?
+}
+
+fn edited(w: [str], day: zucchini.Date) -> zucchini.HabitDraft needs { sql.Db } fails { sql.Error } {
+    for h in zucchini.routines(day)? {
+        if h.id != number(w, 2) { continue }
+        let form = h.draft()
+        match w[3] {
+            "name" => form.name = w[4].clone()
+            "category" => form.category = category(w[4])?
+            "frequency" => {
+                form = form.at_frequency(zucchini.frequency(w[4])?)
+                form.target = number(w, 5)
+            }
+            "weekdays" => form.weekdays = zucchini.Weekdays { mask: number(w, 4).to_u8() }
+            _ => form.target = number(w, 4)
+        }
+        return form
+    }
+    fail .Usage
+}
+
+fn line(text: str) needs { std.sys.Stdio } fails { std.sys.IoError } { std.sys.Stdio.write_out("$text\n")? }
+
+fn spread(values: [i64]) -> str { std.text.join(["$v" for v in values], " ") }
+
+fn metric_line(m: zucchini.Metric) -> str { "${m.value} ${m.change} [${spread(m.trend)}]" }
+
+fn verdict_name(v: zucchini.Verdict) -> str {
+    match v {
+        .Complete => "complete", .Freeze => "freeze", .Missed => "missed", .InProgress => "in-progress"
+        .Excused(e) => e.name(), .Empty => "empty"
+    }
+}
+
+fn report(day: zucchini.Date) needs { sql.Db, std.sys.Clock, std.sys.Stdio } fails { sql.Error, std.sys.IoError } {
+    let today = zucchini.checklist(day)?
+    line("streak ${today.streak.current} ${today.streak.best} ${today.streak.freezes}")?
+    for h in today.habits {
+        if h.due(day) { line("habit ${h.id} ${h.name} ${h.count}/${h.target}")? }
+        if h.due(day) && h.frequency == .Daily { line("run ${h.id} ${h.streak(today.status.is_some())}")? }
+    }
+    for c in zucchini.categories() { line("category ${c.name()} ${today.category_runs[c.index()]}")? }
+    for c in today.carried { line("carry ${c.id} ${c.source.key()} ${c.done}")? }
+    for g in zucchini.progress_on(zucchini.goals()?, day)? { line("goal ${g.goal.frequency.name()} ${g.minutes}/${g.goal.target}")? }
+    for s in zucchini.steps(day)? { line("step ${s.id} ${s.name} ${s.done}")? }
+    for d in zucchini.past_days(zucchini.Period { start: day.plus(-400), end: day }, today)? {
+        let score = d.rings.total()
+        line("day ${d.summary.date.key()} ${verdict_name(d.summary.verdict(d.summary.date == day))} ${score.done}/${score.total} ${d.minutes}m ${d.summary.streak}")?
+    }
+    for range in zucchini.insight_ranges() { report_insights(zucchini.insights(day, range)?)? }
+    for w in zucchini.reviewed_weeks(day)? {
+        let r = zucchini.review(w.week)?
+        line("week ${w.week.start.key()} ${w.percent}% ${w.minutes}m tracked ${r.tracked} perfect ${r.perfect} frozen ${r.frozen}")?
+        line(" days ${std.text.join(["${verdict_name(d.verdict)}:${d.score.done}/${d.score.total}" for d in r.days], " ")}")?
+        for h in r.habits { line(" habit ${h.name} ${h.score.done}/${h.score.total}")? }
+        for h in r.missed { line(" missed ${h.name}")? }
+        for h in r.grid { line(" grid ${h.habit.name} ${std.text.join([slot_name(s) for s in h.slots], " ")}")? }
+    }
+}
+
+fn slot_name(s: zucchini.Slot) -> str {
+    match s { .Free => "not-scheduled", .Missed => "missed", .Partial => "partial", .Complete => "complete" }
+}
+
+fn report_insights(x: zucchini.Insights) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    line("insights ${x.range} ${x.empty} ${x.momentum.score} ${x.momentum.label()} [${spread(x.momentum.trend)}]")?
+    line(" completed ${metric_line(x.completed)}")?
+    line(" focus ${metric_line(x.focus)}")?
+    line(" perfect ${metric_line(x.perfect)}")?
+    line(" saved ${metric_line(x.saved)}")?
+    for w in x.weeks { line(" bar ${w.start.key()} ${w.full} ${w.partial} ${w.missed}")? }
+    for row in x.rhythm.counts {
+        let counts: Vec<i64> = [n.to_i64() for n in row]
+        line(" rhythm ${spread(counts)}")?
+    }
+    for l in x.leaders { line(" leader ${l.name} ${l.score.done}/${l.score.total} [${spread(l.trend)}]")? }
+    for h in x.hints { line(" hint ${h.good} ${h.title} ${h.body}")? }
+}

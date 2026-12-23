@@ -1,0 +1,60 @@
+namespace zucchini
+
+/// Every change the user can make to their data.
+pub enum Command {
+    CreateHabit(HabitDraft)
+    EditHabit(i64, HabitDraft)
+    ToggleHabit(i64)
+    Progress { habit: i64, delta: i64 }
+    Pause(i64)
+    Resume(i64)
+    Archive(i64)
+    Unarchive(i64)
+    Reorder(Vec<i64>)
+    SetStatus(Option<Excuse>)
+    ToggleCarry { habit: i64, source: Date }
+    SetGoal(Frequency, i64)
+    ArchiveGoal(i64)
+    RestoreGoal(i64)
+    AddStep(str)
+    RenameStep(i64, str)
+    DeleteStep(i64)
+    ToggleStep(i64)
+    Record(Session, Date)
+}
+
+fn Command.apply(c: Command, at: Moment) needs { sql.Db } fails { sql.Error } {
+    match c {
+        .CreateHabit(form) => create_habit(form, at)?
+        .EditHabit(id, form) => edit_habit(id, form, at)?
+        .ToggleHabit(id) => toggle_habit(id, at)?
+        .Progress { habit, delta } => change_progress(habit, delta, at)?
+        .Pause(id) => pause(id, at)?
+        .Resume(id) => resume(id, at)?
+        .Archive(id) => archive(id)?
+        .Unarchive(id) => unarchive(id, at.date)?
+        .Reorder(ids) => reorder(ids)?
+        .SetStatus(status) => set_status(at.date, status, at.ms)?
+        .ToggleCarry { habit, source } => toggle_carry(habit, source, at)?
+        .SetGoal(frequency, minutes) => set_goal(frequency, minutes, at.ms)?
+        .ArchiveGoal(id) => archive_goal(id, at.ms)?
+        .RestoreGoal(id) => restore_goal(id, at.ms)?
+        .AddStep(name) => add_step(name, at.ms)?
+        .RenameStep(id, name) => rename_step(id, name)?
+        .DeleteStep(id) => delete_step(id)?
+        .ToggleStep(id) => toggle_step(id, at)?
+        .Record(session, day) => record_session(session, day)?
+    }
+}
+
+/// Settles past days first, so the change lands on current streaks. All of it happens or none.
+pub fn execute(c: Command, at: Moment) needs { sql.Db } fails { sql.Error } {
+    sql.tx_write { mut _tx =>
+        sync_days(at.date)?
+        c.apply(at)?
+    }?
+}
+
+pub fn settle_days(today: Date) needs { sql.Db } fails { sql.Error } {
+    sql.tx_write { mut _tx => sync_days(today)? }?
+}

@@ -100,6 +100,12 @@ pub fn Routine.draft(h: Routine) -> HabitDraft {
     HabitDraft { name: h.name.clone(), category: h.category, frequency: h.frequency, weekdays: h.weekdays, target: h.target }
 }
 
+/// A new frequency starts without a weekday limit, and its period may hold fewer times.
+pub fn HabitDraft.at_frequency(move form: HabitDraft, f: Frequency) -> HabitDraft {
+    let target = std.num.min(form.target, f.limit())
+    HabitDraft { frequency: f, weekdays: Weekdays {}, target, ..form }
+}
+
 pub fn valid_name(text: str, limit: u64) -> bool {
     let trimmed = text.trim()
     if trimmed.is_empty() { return false }
@@ -170,12 +176,15 @@ fn HabitDraft.days(form: HabitDraft) -> sql.Val {
 /// A new habit goes to the top of the list.
 pub fn create_habit(form: HabitDraft, at: Moment) needs { sql.Db } fails { sql.Error } {
     form.check()?
-    let _ = sql.exec("UPDATE habits SET sort_order=sort_order+1 WHERE is_archived=0", [])?
+    let others: Vec<i64> = [h.id for h in routines(at.date)?]
     let _ = sql.exec("""
         INSERT INTO habits(name,category,frequency,selected_weekdays,target_count,created_at,sort_order)
         VALUES (?,?,?,?,?,?,0)
     """, [sql.text(form.name.trim()), sql.text(form.category.name()), sql.text(form.frequency.name()),
         form.days(), sql.int(form.target), sql.text(iso(at.ms))])?
+    let ids: Vec<i64> = [sql.scalar<i64>("SELECT last_insert_rowid()", [])?]
+    ids.append_copy(others)
+    reorder(ids)?
     materialize(at.date, routines(at.date)?)?
 }
 
@@ -190,8 +199,10 @@ pub fn edit_habit(id: i64, form: HabitDraft, at: Moment) needs { sql.Db } fails 
             [sql.text(form.name.trim()), sql.text(form.category.name()), sql.text(form.frequency.name()),
                 form.days(), sql.int(form.target), sql.int(id)])?
         if moved || h.target != form.target {
-            materialize(at.date, routines(at.date)?)?
-            refresh_snapshot(id, form.frequency, at.date, std.num.min(h.count, form.target))?
+            let count = if h.due(at.date) { std.num.min(h.count, form.target) } else { 0i64 }
+            let list = routines(at.date)?
+            materialize(at.date, list)?
+            if list.find_index(|n| n.id == id && n.due(at.date)).is_some() { refresh_snapshot(id, form.frequency, at.date, count)? }
         }
         return
     }
@@ -212,14 +223,6 @@ fn clear_active_periods(id: i64, day: Date) needs { sql.Db } fails { sql.Error }
         [sql.int(id), sql.text(day.key()), sql.text(day.key())])?
 }
 
-fn set_count(id: i64, f: Frequency, d: Date, n: i64, goal: i64, ms: i64) needs { sql.Db } fails { sql.Error } {
-    let _ = sql.exec("""
-        UPDATE habit_period_status SET completed_count=?1, completed=?1>=?2,
-          completed_at=CASE WHEN ?1>=?2 THEN coalesce(completed_at,?3) ELSE NULL END
-        WHERE habit_id=?4 AND frequency=?5 AND period_start=?6
-    """, [sql.int(n), sql.int(goal), sql.text(iso(ms)), sql.int(id), sql.text(f.name()), sql.text(period(f,d).start.key())])?
-}
-
 fn due_habit(id: i64, day: Date) -> Routine needs { sql.Db } fails { sql.Error } {
     let list = routines(day)?
     let at = list.find_index(|h| h.id == id && h.due(day)) ?? fail .NotFound
@@ -228,14 +231,23 @@ fn due_habit(id: i64, day: Date) -> Routine needs { sql.Db } fails { sql.Error }
 
 pub fn toggle_habit(id: i64, at: Moment) needs { sql.Db } fails { sql.Error } {
     let h = due_habit(id, at.date)?
-    set_count(id, h.frequency, at.date, if h.done() { 0i64 } else { h.target }, h.target, at.ms)?
+    let _ = sql.exec("""
+        UPDATE habit_period_status SET completed_count=?1, completed=?1>0, completed_at=CASE WHEN ?1>0 THEN ?2 END
+        WHERE habit_id=?3 AND frequency=?4 AND period_start=?5
+    """, [sql.int(if h.done() { 0 } else { h.target }), sql.text(iso(at.ms)), sql.int(id), sql.text(h.frequency.name()),
+        sql.text(period(h.frequency, at.date).start.key())])?
 }
 
 /// Weekly and monthly habits count up past their target and down to zero.
 pub fn change_progress(id: i64, delta: i64, at: Moment) needs { sql.Db } fails { sql.Error } {
     let h = due_habit(id, at.date)?
     if h.frequency == .Daily { fail .Usage }
-    set_count(id, h.frequency, at.date, std.num.max(0i64, h.count + delta), h.target, at.ms)?
+    let _ = sql.exec("""
+        UPDATE habit_period_status SET completed_count=?1, completed=?1>=?2,
+          completed_at=CASE WHEN ?1>=?2 THEN coalesce(completed_at,?3) END
+        WHERE habit_id=?4 AND frequency=?5 AND period_start=?6
+    """, [sql.int(std.num.max(0i64, h.count + delta)), sql.int(h.target), sql.text(iso(at.ms)), sql.int(id),
+        sql.text(h.frequency.name()), sql.text(period(h.frequency, at.date).start.key())])?
 }
 
 pub fn toggle_carry(id: i64, source: Date, at: Moment) needs { sql.Db } fails { sql.Error } {
@@ -246,18 +258,19 @@ pub fn toggle_carry(id: i64, source: Date, at: Moment) needs { sql.Db } fails { 
     """, [sql.text(iso(at.ms)), sql.int(id), sql.text(source.key()), sql.text(at.date.key())])?
 }
 
-pub fn pause(id: i64, paused: bool, at: Moment) needs { sql.Db } fails { sql.Error } {
-    if paused {
-        let _ = sql.exec("""
-            INSERT INTO habit_pause_periods(habit_id,paused_at) SELECT id,? FROM habits WHERE id=?
-            AND NOT EXISTS(SELECT 1 FROM habit_pause_periods WHERE habit_id=habits.id AND resumed_at IS NULL)
-        """, [sql.text(iso(at.ms)), sql.int(id)])?
-        clear_active_periods(id, at.date)?
-    } else {
-        let _ = sql.exec("UPDATE habit_pause_periods SET resumed_at=? WHERE habit_id=? AND resumed_at IS NULL",
-            [sql.text(iso(at.ms)), sql.int(id)])?
-        materialize(at.date, routines(at.date)?)?
-    }
+/// A pause starts on the paused day, so today's progress goes with it.
+pub fn pause(id: i64, at: Moment) needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("""
+        INSERT INTO habit_pause_periods(habit_id,paused_at) SELECT id,? FROM habits WHERE id=?
+        AND NOT EXISTS(SELECT 1 FROM habit_pause_periods WHERE habit_id=habits.id AND resumed_at IS NULL)
+    """, [sql.text(iso(at.ms)), sql.int(id)])?
+    clear_active_periods(id, at.date)?
+}
+
+pub fn resume(id: i64, at: Moment) needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("UPDATE habit_pause_periods SET resumed_at=? WHERE habit_id=? AND resumed_at IS NULL",
+        [sql.text(iso(at.ms)), sql.int(id)])?
+    materialize(at.date, routines(at.date)?)?
 }
 
 pub fn archive(id: i64) needs { sql.Db } fails { sql.Error } {
@@ -331,9 +344,9 @@ test "editing keeps progress, and only a new schedule restarts the period" {
         assert routines(d)?[0].count == 1
         toggle_habit(2, at)?
         assert routines(d)?[0].count == 3
-        pause(2, true, at)?
+        pause(2, at)?
         assert routines(d)?[0].paused
-        pause(2, false, at)?
+        resume(2, at)?
         assert !routines(d)?[0].paused
         archive(2)?
         assert routines(d)?.len() == 1

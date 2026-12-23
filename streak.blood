@@ -16,6 +16,7 @@ pub struct Settlement {
     spent_freeze: bool = false
 }
 
+/// A miss without an active streak also loses the saved freezes.
 pub fn settle(s: Streak, day: Day) -> Settlement {
     match day {
         .Rest | .Sick | .Rescheduled => Settlement { streak: s }
@@ -31,7 +32,7 @@ pub fn settle(s: Streak, day: Day) -> Settlement {
             streak: Streak { freezes: s.freezes - 1, ..s }
             spent_freeze: true
         }
-        .Missed => Settlement { streak: Streak { current: 0, ..s } }
+        .Missed => Settlement { streak: Streak { best: s.best } }
     }
 }
 
@@ -57,8 +58,7 @@ test "only a closed miss on an active streak can spend a freeze" {
     assert first.spent_freeze
     assert first.streak == Streak { current: 7, best: 11 }
     assert settle(first.streak, .Missed).streak == Streak { best: 11 }
-    let idle = Streak { freezes: 1 }
-    assert settle(idle, .Missed).streak == idle
+    assert settle(Streak { best: 4, freezes: 1 }, .Missed).streak == Streak { best: 4 }
 }
 
 test "excused days leave streaks and balances untouched" {

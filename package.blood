@@ -18,5 +18,4 @@ Package {
             libs: ["winsqlite3"]
         }
     } }
-    toolchain: "0.0.19"
 }

@@ -40,7 +40,8 @@ pub fn delete_step(id: i64) needs { sql.Db } fails { sql.Error } {
 
 pub fn toggle_step(id: i64, at: Moment) needs { sql.Db } fails { sql.Error } {
     let _ = sql.exec("""
-        INSERT INTO wind_down_action_status(action_id, date, completed, completed_at) VALUES(?,?,1,?)
+        INSERT INTO wind_down_action_status(action_id, date, completed, completed_at)
+        SELECT id,?2,1,?3 FROM wind_down_actions WHERE id=?1
         ON CONFLICT(date, action_id) DO UPDATE SET completed=NOT completed,
           completed_at=CASE WHEN completed THEN NULL ELSE excluded.completed_at END
     """, [sql.int(id), sql.text(at.date.key()), sql.text(iso(at.ms))])?

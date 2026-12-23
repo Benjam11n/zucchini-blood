@@ -39,8 +39,9 @@ pub struct Score {
 }
 
 pub fn Score.complete(p: Score) -> bool { p.total > 0 && p.done == p.total }
+/// Rounds the way the Electron app does: 23 of 40 is 57, because 57.5 falls just short in binary.
 pub fn Score.percent(p: Score) -> u64 {
-    if p.total == 0 { 0 } else { (p.done * 100 + p.total / 2) / p.total }
+    if p.total == 0 { 0 } else { (p.done.to_f64() / p.total.to_f64() * 100.0 + 0.5).to_u64() }
 }
 pub fn Score.add(mut p: Score, done: bool) {
     p.total += 1
@@ -199,6 +200,20 @@ fn advance_habits(day: Date, habits: [Routine], carried: [Carry], neutral: bool,
     }
 }
 
+/// A habit added next to others starts counting today. The first ones ever are read from history.
+fn begin_runs(yesterday: Date) needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("""
+        INSERT OR IGNORE INTO habit_streak_state(habit_id,current_streak,best_streak,last_evaluated_date)
+        SELECT id,0,0,CASE WHEN EXISTS(SELECT 1 FROM habit_streak_state k JOIN habits a ON a.id=k.habit_id
+          WHERE a.is_archived=0 AND a.frequency='daily') THEN ? END
+        FROM habits WHERE is_archived=0 AND frequency='daily'
+    """, [sql.text(yesterday.key())])?
+    for c in categories() {
+        let _ = sql.exec("INSERT OR IGNORE INTO category_streak_state(category,current_streak,best_streak) VALUES(?,0,0)",
+            [sql.text(c.name())])?
+    }
+}
+
 /// Called inside the same transaction as the first command of a new calendar day.
 pub fn sync_days(today: Date) needs { sql.Db } fails { sql.Error } {
     materialize(today, routines(today)?)?
@@ -211,6 +226,7 @@ pub fn sync_days(today: Date) needs { sql.Db } fails { sql.Error } {
     let state = persisted.streak()
     let next = if persisted.last_evaluated_date is .Some(last) { last.plus(1) } else { first }
     let cursor = next.days
+    begin_runs(today.plus(-1))?
     let habit_runs = sql.query_as<HabitRun>("""
         SELECT k.* FROM habit_streak_state k JOIN habits h ON h.id=k.habit_id
         WHERE h.is_archived=0 AND h.frequency='daily'
@@ -218,7 +234,6 @@ pub fn sync_days(today: Date) needs { sql.Db } fails { sql.Error } {
     for r in habit_runs { cursor = std.num.min(cursor, r.last_evaluated_date.unwrap_or(first.plus(-1)).days + 1) }
     let cat_runs = sql.query_as<CategoryRun>("SELECT * FROM category_streak_state", [])?
     for r in cat_runs { cursor = std.num.min(cursor, r.last_evaluated_date.unwrap_or(first.plus(-1)).days + 1) }
-    if cat_runs.len() < 3 || habit_runs.is_empty() { cursor = std.num.min(cursor, first.days) }
     if cursor >= today.days { return }
     if today.days - cursor > 36600 { fail .Decode }
     for n in cursor..today.days {
