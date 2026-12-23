@@ -1,0 +1,54 @@
+namespace zucchini
+
+pub struct DialogHead {
+    title: str
+    note: str = ""
+    /// The most points it is wide.
+    widest: f32 = 720.0
+    /// Between the title and what is under it.
+    gap: f32 = 0.0
+    /// On both sides and at the bottom.
+    pad: f32 = 24.0
+}
+
+/// A window over the page. The rest of the app does not react until it closes.
+@inline
+pub fn dialog<M: std.Clone>(
+    mut v: ui.View<M>,
+    key: str,
+    head: DialogHead,
+    p: Palette,
+    move close: M,
+    body: |mut ui.View<M>| -> (),
+) {
+    let window = v.vp()
+    let w = std.num.min(window.w * 0.92, head.widest)
+    // The blurred page comes out lighter than in a browser, so the shade over it is darker.
+    let scrim = v.style(ui.Style { overlay: true, bg: .Some(ui.Color.from_rgb(0, p.pick_f(0.73, 0.82))), frost: 1.0 })
+    v.stack(key, ui.Box { style: scrim, h: .Fill }) { mut v =>
+        v.rect("outside", ui.Box { h: .Fill })
+        v.on_click(close.clone())
+        v.decorative()
+        v.col("middle", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            let panel = v.style(ui.Style {
+                overlay: true
+                bg: .Some(ink(p.background))
+                border: .Some(ink(over(p.background, p.border, 0.7)))
+                border_w: 1.0
+                radius: 20.0
+                clip_children: true
+            })
+            v.col("panel", ui.Box { style: panel, w: .Fixed { pt: w }, max_h: window.h * 0.88 }) { mut v =>
+                v.describe_dialog()
+                v.key(.Escape, ui.Mods {}, move close)
+                let above = ui.Insets { left: 24.0, top: 24.0, right: 24.0, bottom: 0.0, specified: true }
+                v.col("head", ui.Box { pad: above, gap: 8.0 }) { mut v =>
+                    line(mut v, "title", head.title, Type { size: 24.0, line: 32.0, face: .BoldTight }, p.foreground)
+                    if !head.note.is_empty() { paragraph(mut v, "note", head.note, w - 50.0, BODY, p.muted_text) }
+                }
+                let pad = ui.Insets { left: head.pad, top: head.gap, right: head.pad, bottom: head.pad, specified: true }
+                v.scroll("body", ui.Box { style: v.style(ui.Style { pad }) }) { mut v => body(mut v) }
+            }
+        }
+    }
+}

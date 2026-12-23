@@ -106,6 +106,9 @@ pub fn HabitDraft.at_frequency(move form: HabitDraft, f: Frequency) -> HabitDraf
     HabitDraft { frequency: f, weekdays: Weekdays {}, target, ..form }
 }
 
+/// The most characters in the name of a habit.
+pub const HABIT_NAME: u64 = 120
+
 pub fn valid_name(text: str, limit: u64) -> bool {
     let trimmed = text.trim()
     if trimmed.is_empty() { return false }
@@ -166,7 +169,7 @@ pub fn materialize(day: Date, habits: [Routine]) needs { sql.Db } fails { sql.Er
 }
 
 fn HabitDraft.check(form: HabitDraft) fails { sql.Error } {
-    if !valid_name(form.name, 120) || form.target < 1 || form.target > form.frequency.limit() { fail .Usage }
+    if !valid_name(form.name, HABIT_NAME) || form.target < 1 || form.target > form.frequency.limit() { fail .Usage }
 }
 
 fn HabitDraft.days(form: HabitDraft) -> sql.Val {

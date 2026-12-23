@@ -1,0 +1,81 @@
+namespace zucchini
+
+/// The outline shared by text boxes and menus of choices.
+pub fn Palette.input_style(p: Palette, t: Type, wrong: bool = false) -> ui.Style {
+    ui.Style {
+        bg: .Some(ink(p.input_fill()))
+        border: .Some(ink(if wrong { p.destructive } else { p.input }))
+        pressed_border: .Some(ink(p.primary))
+        border_w: 1.0
+        radius: 16.0
+        caret_ink: .Some(ink(p.text))
+        ..t.style(p.text)
+    }
+}
+
+pub fn Palette.input_fill(p: Palette) -> u32 { if p.dark { p.mix(p.input, 0.3) } else { p.surface } }
+
+/// The look of a box to type a line of text in. An empty box shows its label in a softer color.
+pub fn input_box<M>(mut v: ui.View<M>, value: str, w: ui.Sizing, p: Palette, wrong: bool = false, h: f32 = 32.0)
+    -> ui.FieldSpec {
+    let color = if value.is_empty() { p.muted_text } else { p.text }
+    let style = ui.Style { color: .Some(ink(color)), pad: field_pad(BODY, 11.0, h), ..p.input_style(BODY, wrong) }
+    ui.FieldSpec { w, h: .Fixed { pt: h }, style: v.style(style) }
+}
+
+/// Text fields draw from the top. This centers a line in a box of height `h`.
+pub fn field_pad(t: Type, x: f32, h: f32) -> ui.Insets { ui.Insets.xy(x, (h - t.size * 1.5) / 2.0) }
+
+pub fn switch<M>(mut v: ui.View<M>, key: str, label: str, on: bool, p: Palette, move msg: M) {
+    let fill = if on { p.primary } else if p.dark { p.mix(p.input, 0.8) } else { p.input }
+    let style = v.style(ui.Style {
+        bg: .Some(ink(fill))
+        hover_bg: .Some(ink(bright(fill, 1.1)))
+        radius: 9.2
+        pad: ui.Insets.all(1.0)
+    })
+    v.row(key, ui.Box { style, w: .Fixed { pt: 32.0 }, h: .Fixed { pt: 18.4 }, align: .Center }) { mut v =>
+        v.spacer("before", .Fixed { pt: if on { 14.0 } else { 0.0 } }, .Fixed { pt: 1.0 })
+        let thumb = if !p.dark { p.background } else if on { p.primary_text } else { p.foreground }
+        let round = v.style(ui.Style { bg: .Some(ink(thumb)), radius: 8.0, animate: true })
+        v.rect("thumb", ui.Box { style: round, w: .Fixed { pt: 16.0 }, h: .Fixed { pt: 16.0 } })
+        v.decorative()
+    }
+    v.on_click(move msg)
+    v.describe_switch(on)
+}
+
+/// A label and explanation with its control at the end, `side` points wide.
+@inline
+pub fn setting_row<M>(
+    mut v: ui.View<M>,
+    key: str,
+    label: str,
+    note: str,
+    problem: Option<str>,
+    side: f32,
+    w: f32,
+    p: Palette,
+    control: |mut ui.View<M>| -> (),
+) {
+    v.col(key, ui.Box { gap: 10.0, pad: ui.Insets.xy(12.0, 8.0) }) { mut v =>
+        v.row("row", ui.Box { gap: 10.0, align: .Center }) { mut v =>
+            v.col("text", ui.Box { gap: 4.0 }) { mut v =>
+                line(mut v, "label", label, BODY.cut(.Medium), p.text)
+                paragraph(mut v, "note", note, w - 34.0 - side, BODY, p.muted_text)
+            }
+            v.row("control", ui.Box { w: .Hug, gap: 8.0, align: .Center }) { mut v => control(mut v) }
+        }
+        if problem is .Some(text) { paragraph(mut v, "problem", text, w - 24.0, SMALL, p.destructive) }
+    }
+}
+
+/// A button that needs a second click. `armed` says it had the first.
+pub fn confirm_button<M>(mut v: ui.View<M>, key: str, name: str, icon: Icon, armed: bool, p: Palette, move msg: M) {
+    if armed {
+        button(mut v, key, "Confirm", Look { variant: .Destructive, size: .Small }, p, move msg)
+        v.describe(0, "Confirm: $name")
+    } else {
+        icon_button(mut v, key, name, Look { variant: .Destructive, size: .Small, icon: .Some(icon), glyph: .Some(14.0) }, p, move msg)
+    }
+}

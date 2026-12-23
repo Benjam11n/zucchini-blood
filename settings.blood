@@ -78,6 +78,11 @@ const ICON_IDS: [str; 22] = ["utensils", "apple", "zap", "brain", "dumbbell", "h
     "palette", "camera", "penTool", "moon", "coffee", "droplet", "flame", "leaf", "wallet", "gamepad", "briefcase",
     "heart", "sun"]
 
+pub fn icon_label(icon: Icon) -> str {
+    let id = icon_id(icon)
+    if icon == .HeartPulse { "Heart Pulse" } else { "${upper(id[0..1].clone())}${id[1..id.len()]}" }
+}
+
 fn icon_id(icon: Icon) -> str {
     let all = category_icons()
     for i in 0..22 { if all[i] == icon { return ICON_IDS[i] } }
