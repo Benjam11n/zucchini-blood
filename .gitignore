@@ -1,0 +1,14 @@
+.tools/
+.blood/
+data/
+.DS_Store
+*.exe
+*.dll
+*.pdb
+*.lib
+*.exp
+*.o
+*.obj
+/zucchini
+/zucchini-prototype.sqlite*
+/Zucchini Blood.app/
