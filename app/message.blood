@@ -62,6 +62,7 @@ pub enum Msg {
     PanGraph(f32)
     ShowWeek(Period)
     DismissReview
+    OpenReview
 
     // From the windows and the system
     Hover(Option<Row>)

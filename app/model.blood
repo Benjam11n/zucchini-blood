@@ -112,8 +112,8 @@ pub struct HistoryState {
     /// The tracked days of the year of `date`, newest first.
     days: Vec<PastDay> = []
     cells: Vec<Cell> = []
-    /// How far the year is scrolled to the right.
-    pan: f32 = 0.0
+    /// How far the year is scrolled to the right, once the user did so.
+    pan: Option<f32> = .None
     weeks: Vec<WeekScore> = []
     review: Option<Review> = .None
 }

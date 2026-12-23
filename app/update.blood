@@ -36,7 +36,7 @@ fn App.act(mut app: App, move msg: Msg, mut cmds: ui.Cmds<Msg>)
     needs { sql.Db, Snapshots, SQLite, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
     match move msg {
         .Open(page) => app.open(page)?
-        .Do(command) => app.run(move command)?
+        .Do(command) => { app.menu = .None; app.run(move command)? }
         .Undo => if app.undo.take() is .Some(undo) { app.run(undo.command.clone())? }
         .Show(dialog) => app.dialog = .Some(move dialog)
         .CloseDialog => { app.dialog = .None; app.editor = HabitEditor {} }
@@ -103,14 +103,20 @@ fn App.act(mut app: App, move msg: Msg, mut cmds: ui.Cmds<Msg>)
 
         .ShowRange(days) => { app.range = days; app.insights = .Some(insights(app.at.date, days)?) }
         .SeeReview(on) => app.see_review(on)?
-        .ShowMonth(month) => app.show_date(month)?
+        // The newest day of the month shows beside the page.
+        .ShowMonth(month) => app.show_date(month.months(1).plus(-1))?
         .SelectDate(day) => {
             app.show_date(day)?
             app.dialog = .Some(.HistoryDay)
         }
-        .PanGraph(x) => app.history.pan = x
+        .PanGraph(x) => app.history.pan = .Some(x)
         .ShowWeek(week) => app.history.review = .Some(review(week)?)
         .DismissReview => app.dismiss_review()?
+        .OpenReview => {
+            app.open(.History)?
+            app.see_review(true)?
+            app.dismiss_review()?
+        }
 
         .Tick => app.tick()?
         .Signalled => app.answer_signal(mut cmds)?

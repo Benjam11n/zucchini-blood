@@ -13,21 +13,48 @@ pub fn draw_app(app: App, mut v: ui.View<Msg>) {
     let most: f32 = if app.page == .Insights { 1152.0 } else if wider { 768.0 } else { 672.0 }
     let w = std.num.min(size.w - nav - beside - pad.left * 2.0, most)
     v.stack("app", ui.Box { style, h: .Fill }) { mut v =>
-        v.row("columns", ui.Box { h: .Fill }) { mut v =>
-            if wide { side_nav(app, mut v, nav, p) }
-            v.scroll("page-${app.page.label()}", ui.Box { h: .Fill, style: v.style(ui.Style { pad }) }) { mut v =>
-                v.col("middle", ui.Box { align: .Center }) { mut v =>
-                    v.col("content", ui.Box { w: .Fixed { pt: w } }) { mut v => draw_page(app, mut v, w, p) }
+        v.col("window", ui.Box { h: .Fill }) { mut v =>
+            if !wide { top_nav(app, mut v, size.w >= 768.0, p) }
+            v.row("columns", ui.Box { h: .Fill }) { mut v =>
+                if wide { side_nav(app, mut v, nav, p) }
+                v.scroll("page-${app.page.label()}", ui.Box { h: .Fill, style: v.style(ui.Style { pad }) }) { mut v =>
+                    v.col("middle", ui.Box { align: .Center }) { mut v =>
+                        v.col("content", ui.Box { w: .Fixed { pt: w }, gap: 16.0 }) { mut v =>
+                            if app.fresh_review is .Some(week) { review_banner(week, mut v, p) }
+                            draw_page(app, mut v, w, p)
+                        }
+                    }
                 }
+                if beside > 0.0 { side_column(app, mut v, beside, wider, p) }
             }
-            if beside > 0.0 { side_column(app, mut v, beside, wider, p) }
         }
         if app.page == .Today && app.past.is_none() && app.dialog.is_none() {
             row_keys(mut v)
             if size.w >= 768.0 { draw_key_hint(app, mut v, p) }
         }
         if app.page == .Settings { save_status(app, mut v, p) }
+        if app.menu is .Some(menu) { cover_rest(menu, mut v, nav, beside) }
         draw_dialog(app, mut v, p)
+        draw_toasts(app, mut v, p)
+        if app.party is .Some(party) { draw_party(app, party, mut v, p) }
+    }
+}
+
+/// A scrolled part of the window keeps an open menu's click catcher inside of it.
+/// This covers the parts of the window beside the one with the menu.
+fn cover_rest(menu: Menu, mut v: ui.View<Msg>, nav: f32, beside: f32) {
+    let style = v.style(ui.Style { overlay: true })
+    v.row("rest", ui.Box { h: .Fill }) { mut v =>
+        let before: ui.Sizing = match menu { .Day => .Fill, .Years => .Fixed { pt: nav } }
+        v.rect("before", ui.Box { style, w: before, h: .Fill })
+        v.on_click(.CloseMenu)
+        v.decorative()
+        if menu == .Day { v.spacer("menu", .Fixed { pt: beside }, .Fill) } else {
+            push_apart(mut v, "menu")
+            v.rect("after", ui.Box { style, w: .Fixed { pt: beside }, h: .Fill })
+            v.on_click(.CloseMenu)
+            v.decorative()
+        }
     }
 }
 
@@ -47,8 +74,8 @@ fn draw_page(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
         .Focus => draw_focus(app, mut v, w, p)
         .WindDown => draw_wind_down(app, mut v, w, p)
         .Insights => draw_insights(app, mut v, w, p)
+        .History => draw_history(app, mut v, w, p)
         .Settings => draw_settings(app, mut v, w, p)
-        _ => {}
     }
 }
 
@@ -58,7 +85,8 @@ fn side_column(app: App, mut v: ui.View<Msg>, w: f32, wider: bool, p: Palette) {
     v.row("beside", ui.Box { w: .Fixed { pt: w }, h: .Fill, style: v.style(ui.Style { bg: .Some(ink(p.card)) }) }) { mut v =>
         fill(mut v, "edge", .Fixed { pt: 1.0 }, .Fill, 0.0, over(p.background, p.border, 0.7))
         v.scroll("side", ui.Box { h: .Fill, style: v.style(ui.Style { pad: ui.Insets.xy(pad, 32.0) }) }) { mut v =>
-            draw_today_sidebar(app, mut v, w - 1.0 - pad * 2.0, p)
+            let w = w - 1.0 - pad * 2.0
+            if app.page == .History { draw_history_sidebar(app, mut v, w, p) } else { draw_today_sidebar(app, mut v, w, p) }
         }
     }
 }

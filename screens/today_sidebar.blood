@@ -11,8 +11,7 @@ fn draw_today_sidebar(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
                     line(mut v, "title", "Today", BODY.cut(.BoldTight), p.text)
                     line(mut v, "done", "${score.done} of ${score.total} complete", SMALL, p.muted_text)
                 }
-                let look = Look { variant: .Ghost, size: .Tiny, icon: .Some(.MoreHorizontal) }
-                icon_button(mut v, "options", "Open today options", look, p, .Toggle(.Day))
+                day_options(app, mut v, p)
             }
             if day.status is .Some(excuse) { excuse_banner(mut v, excuse, p) }
             v.row("rings", ui.Box { justify: .Center, pad: ui.Insets.xy(0.0, 4.0) }) { mut v =>
@@ -30,6 +29,20 @@ fn draw_today_sidebar(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
         }
         separator(mut v, "line2", p.border)
         consistency(app, mut v, p)
+    }
+}
+
+/// The menu that marks today as a sick day or a rest day.
+fn day_options(app: App, mut v: ui.View<Msg>, p: Palette) {
+    with_menu(mut v, "options", app.menu == .Some(.Day), 256.0, p, .CloseMenu, |mut v| {
+        let look = Look { variant: .Ghost, size: .Tiny, icon: .Some(.MoreHorizontal) }
+        icon_button(mut v, "open", "Open today options", look, p, .Toggle(.Day))
+    }) { mut v =>
+        menu_item(mut v, "Sick day", .Some((Icon.HeartPulse, 0xE17100)), "Preserve streak", p, .Do(.SetStatus(.Some(.Sick))))
+        menu_item(mut v, "Rest day", .Some((Icon.Pause, 0x0084D1)), "Pause habits", p, .Do(.SetStatus(.Some(.Rest))))
+        if app.board.today.status.is_some() {
+            menu_item(mut v, "Clear day status", .Some((Icon.X, p.card_text)), "", p, .Do(.SetStatus(.None)))
+        }
     }
 }
 

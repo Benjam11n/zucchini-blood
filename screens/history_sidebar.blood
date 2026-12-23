@@ -1,0 +1,87 @@
+namespace zucchini
+
+/// The column beside History: one day, and the month it is in.
+fn draw_history_sidebar(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    let h = app.history
+    let days = h.month()
+    let stats = month_stats(days)
+    v.col("month", ui.Box { gap: 24.0 }) { mut v =>
+        v.col("day", ui.Box { gap: 16.0 }) { mut v =>
+            line(mut v, "title", h.shown().label("%B %Y"), LARGE.cut(.BoldTight), p.foreground)
+            if h.day() is .Some(day) {
+                v.row("rings", ui.Box { justify: .Center, pad: ui.Insets.xy(0.0, 4.0) }) { mut v =>
+                    activity_rings(mut v, "day", 128.0, day.rings, app.settings, p)
+                }
+                chosen_day(day, day.summary.date == app.at.date, mut v, p)
+            }
+        }
+        separator(mut v, "line1", p.border)
+        v.col("trend", ui.Box { gap: 12.0 }) { mut v =>
+            line(mut v, "title", "Monthly trend", BODY.cut(.Medium), p.muted_text)
+            month_trend(days, mut v, w, p)
+        }
+        separator(mut v, "line2", p.border)
+        v.col("stats", ui.Box { gap: 12.0 }) { mut v =>
+            line(mut v, "title", "Selected month", BODY.cut(.Medium), p.muted_text)
+            side_fact(mut v, .Target, "Avg. completion", "${stats.average}%", p)
+            side_fact(mut v, .CalendarDays, "Perfect days", "${stats.perfect}", p)
+            side_fact(mut v, .Timer, "Total focus", hours_minutes(stats.minutes), p)
+            if stats.best is .Some(best) {
+                line(mut v, "best", "Best day ${best.summary.date.label("%e %b")} (${best.percent()}%)", SMALL, p.muted_text)
+            }
+        }
+    }
+}
+
+fn chosen_day(d: PastDay, today: bool, mut v: ui.View<Msg>, p: Palette) {
+    let score = d.rings.total()
+    v.col("facts", ui.Box { gap: 8.0 }) { mut v =>
+        v.row("date", ui.Box { justify: .SpaceBetween, align: .Center }) { mut v =>
+            line(mut v, "name", d.summary.date.label("%a %e %b"), BODY.cut(.Medium), p.foreground)
+            if today { pill(mut v, "today", "Today", Type { size: 11.0, line: 16.0, face: .Medium }, 20.0, 6.0, .Some(p.mix(p.primary, 0.1)), .None, p.primary) }
+        }
+        side_fact(mut v, .Target, "Daily habits", "${score.done}/${score.total}", p)
+        side_fact(mut v, .Timer, "Focus time", hours_minutes(d.minutes), p)
+        side_fact(mut v, .CalendarDays, "Streak after day", "${d.summary.streak}", p)
+    }
+}
+
+fn side_fact(mut v: ui.View<Msg>, icon: Icon, label: str, value: str, p: Palette) {
+    v.row(label, ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        glyph(mut v, "icon", icon, 14.0, p.muted_text)
+        line_in(mut v, "label", label, .Fill, BODY, p.muted_text)
+        line(mut v, "value", value, BODY.cut(.Medium), p.foreground)
+    }
+}
+
+/// The share of daily habits done on each day of the month, `days` being newest first.
+fn month_trend(days: [PastDay], mut v: ui.View<Msg>, w: f32, p: Palette) {
+    if days.is_empty() {
+        line_in(mut v, "empty", "No trend yet", .Fill, SMALL, p.muted_text, .Center)
+        return
+    }
+    let points: Vec<ui.canvas.Pt> = []
+    for i in 0..days.len() {
+        let at = days.len() - 1 - i
+        let x = if days.len() == 1 { 0.5f32 } else { i.to_f32() / (days.len() - 1).to_f32() }
+        points.push(ui.canvas.Pt.new(6.0 + (w - 12.0) * x, 101.0 - 0.9 * days[at].percent().to_f32()))
+    }
+    v.canvas_static("line", ui.Size { w, h: 112.0 }) { mut c =>
+        guide_lines(mut c, 0.0, w, 11.0, 101.0, 4, p.mix(p.border, 0.7))
+        polyline(mut c, points, ui.canvas.StrokeStyle { width: 3.0, ink: ink(p.primary), caps: ui.CAP_ROUND })
+        for i in 0..points.len() { spot(mut c, points[i], if i + 1 == points.len() { 4.0 } else { 2.5 }, p.primary, p.surface) }
+    }
+    v.decorative()
+    v.row("ends", ui.Box { justify: .SpaceBetween }) { mut v =>
+        line(mut v, "first", two(days[days.len() - 1].summary.date.day().to_i64()), SMALL, p.muted_text)
+        line(mut v, "now", "${days[0].percent()}%", SMALL.cut(.Medium), p.primary)
+        line(mut v, "last", two(days[0].summary.date.day().to_i64()), SMALL, p.muted_text)
+    }
+}
+
+/// The day beside the page, for windows without room for that.
+fn day_dialog(app: App, mut v: ui.View<Msg>, p: Palette) {
+    let head = DialogHead { title: "Day summary", widest: 384.0, gap: 16.0, pad: 20.0 }
+    let w = std.num.min(v.vp().w * 0.92, 384.0) - 42.0
+    dialog(mut v, "day", head, p, .CloseDialog) { mut v => draw_history_sidebar(app, mut v, w, p.on(p.background)) }
+}

@@ -30,3 +30,19 @@ pub fn gauge<M>(mut v: ui.View<M>, key: str, size: f32, width: f32, share: f32, 
     }
     v.decorative()
 }
+
+/// `parts` + 1 dashed lines across a chart, evenly from `top` to `bottom`.
+pub fn guide_lines(mut c: ui.canvas.Ctx, left: f32, right: f32, top: f32, bottom: f32, parts: u64, color: u32) {
+    let style = ui.canvas.StrokeStyle { width: 1.0, ink: ink(color), dash_period: 8.0, dash_duty: 0.5 }
+    for i in 0..parts + 1 {
+        let y = top + (bottom - top) * i.to_f32() / parts.to_f32()
+        c.line(ui.canvas.Pt.new(left, y), ui.canvas.Pt.new(right, y), style)
+    }
+}
+
+/// A point on a chart: a disc of `fill` with a colored edge.
+pub fn spot(mut c: ui.canvas.Ctx, at: ui.canvas.Pt, radius: f32, color: u32, fill: u32) {
+    for (size, shade) in [(radius + 1.0, color), (radius - 1.0, fill)] {
+        c.line(at, at.translate(0.01, 0.0), ui.canvas.StrokeStyle { width: size * 2.0, ink: ink(shade), caps: ui.CAP_ROUND })
+    }
+}

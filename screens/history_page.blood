@@ -1,0 +1,200 @@
+namespace zucchini
+
+/// The History page: a year at a glance and the days of one month, or the weekly review.
+fn draw_history(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    let h = app.history
+    v.col("history", ui.Box { gap: 24.0 }) { mut v =>
+        v.row("head", ui.Box { gap: 16.0, align: .Center }) { mut v =>
+            line(mut v, "title", "History", PAGE_TITLE, p.foreground)
+            let views = [
+                TabItem { label: "Timeline", on: !h.reviewing, msg: Msg.SeeReview(false) }
+                TabItem { label: "Review", on: h.reviewing, msg: .SeeReview(true) }
+            ]
+            tabs(mut v, "views", views, .Hug, true, p)
+            push_apart(mut v, "space")
+            if !h.reviewing { month_choice(app, mut v, p) }
+        }
+        if h.reviewing {
+            draw_review(app, mut v, w, p)
+        } else {
+            year_graph(h, app.at.date, mut v, w, p)
+            month_table(h, app.at.date, mut v, p)
+        }
+    }
+}
+
+/// Steps through the months, and picks a year.
+fn month_choice(app: App, mut v: ui.View<Msg>, p: Palette) {
+    let first = app.history.date.first()
+    let style = v.style(ui.Style { border: .Some(ink(p.mix(p.border, 0.7))), border_w: 1.0, radius: 16.0, pad: ui.Insets.xy(5.0, 1.0) })
+    v.row("month", ui.Box { style, w: .Hug, gap: 4.0, align: .Center }) { mut v =>
+        month_step(app.history, first.months(-1), "Show previous month", .ChevronLeft, mut v, p)
+        line_in(mut v, "name", first.label("%B"), .Fixed { pt: 80.0 }, BODY.cut(.Medium), p.muted_text, .Center)
+        month_step(app.history, first.months(1), "Show next month", .ChevronRight, mut v, p)
+    }
+    let open = app.menu == .Some(.Years)
+    with_menu(mut v, "years", open, 160.0, p, .CloseMenu, |mut v| {
+        let look = Look { variant: .Outline, size: .Small, icon: .Some(.ChevronDown), trailing: true, glyph: .Some(14.0) }
+        button(mut v, "year", "${first.year()}", look, p, .Toggle(.Years))
+    }) { mut v =>
+        for year in app.history.years {
+            menu_item(mut v, "$year", .None, "", p, .ShowMonth(first.months((year - first.year()) * 12)))
+        }
+    }
+}
+
+fn month_step(h: HistoryState, to: Date, name: str, icon: Icon, mut v: ui.View<Msg>, p: Palette) {
+    let look = Look { variant: .Ghost, size: .Small, icon: .Some(icon), disabled: !h.years.contains(to.year()) }
+    icon_button(mut v, name, name, look, p, .ShowMonth(to))
+}
+
+const SQUARE: f32 = 14.0
+
+/// Every day of the year as a square, a week per column. It scrolls sideways.
+fn year_graph(h: HistoryState, today: Date, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    let weeks = h.cells.len() / 7
+    let wide = weeks.to_f32() * (SQUARE + 6.0) - 6.0
+    let most = std.num.max(wide - (w - 34.0), 0.0)
+    // Until it is scrolled, the year ends with the chosen day.
+    let week = ((h.date.days - h.cells[0].date.days) / 7).to_f32()
+    let pan = std.num.clamp(h.pan ?? (most - wide + (week + 1.0) * (SQUARE + 6.0)), 0.0, most)
+    let style = v.style(ui.Style {
+        bg: .Some(ink(p.mix(p.card, 0.45))), border: .Some(ink(p.mix(p.border, 0.7))), border_w: 1.0
+        radius: 16.0, pad: ui.Insets.xy(17.0, 13.0)
+    })
+    v.stack("graph", ui.Box { style }) { mut v =>
+        v.stack("window", ui.Box { h: .Fixed { pt: SQUARE * 7.0 + 24.0 }, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
+            // What does not fit in the row sticks out at its start, which is how far the year is scrolled.
+            v.row("year", ui.Box { w: .Fixed { pt: wide - pan }, justify: .End }) { mut v =>
+                v.row("weeks", ui.Box { w: .Fixed { pt: wide }, gap: 6.0 }) { mut v =>
+                    for week in 0..weeks {
+                        v.col_ix(week, ui.Box { w: .Fixed { pt: SQUARE }, gap: 4.0 }) { mut v =>
+                            for day in 0..7 { day_square(h.cells[week * 7 + day], h.date, today, mut v, p) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    v.on_input { move ev => match ev.kind {
+        .Wheel { dx, dy: _, precise: _ } if dx != 0.0 => .Send(.PanGraph(std.num.clamp(pan + dx, 0.0, most)))
+        _ => .Pass
+    } }
+}
+
+fn day_square(cell: Cell, chosen: Date, today: Date, mut v: ui.View<Msg>, p: Palette) {
+    let (edge, fill) = match cell.verdict {
+        .Complete => (p.mix(p.primary, 0.8), p.primary)
+        .Freeze => (p.mix(0x00A6F4, 0.85), p.mix(SKY, 0.85))
+        _ => match cell.intensity {
+            0 => (p.mix(p.border, 0.6), p.surface)
+            1 => (p.mix(p.primary, 0.2), p.mix(p.primary, 0.15))
+            2 => (p.mix(p.primary, 0.35), p.mix(p.primary, 0.3))
+            3 => (p.mix(p.primary, 0.5), p.mix(p.primary, 0.55))
+            _ => (p.mix(p.primary, 0.7), p.mix(p.primary, 0.85))
+        }
+    }
+    let ring = if cell.date == chosen { p.primary } else if cell.date == today { p.mix(p.primary, 0.6) } else { edge }
+    let marked = cell.date == chosen || cell.date == today
+    let style = v.style(ui.Style { bg: .Some(ink(fill)), border: .Some(ink(ring)), border_w: if marked { 2.0 } else { 1.0 }, radius: 2.0 })
+    let side: ui.Sizing = .Fixed { pt: SQUARE }
+    let shape = ui.Box { w: side, h: side }
+    if cell.verdict is .Empty {
+        v.rect(cell.date.key(), ui.Box { style, ..shape })
+        v.decorative()
+        return
+    }
+    let key = cell.date.key()
+    let shown = v.hover_within(v.scope_id().child(key))
+    v.stack(key, shape) { mut v =>
+        v.on_click(.SelectDate(cell.date))
+        v.describe(0, "Select ${cell.about()}")
+        v.rect("square", ui.Box { style, ..shape })
+        if shown { tip(mut v, cell.about(), .Middle, p) }
+    }
+}
+
+/// What a day in the year came to, on three lines.
+fn Cell.about(cell: Cell) -> str {
+    let done = if cell.score.total == 0 { "No daily habits tracked" } else { "${cell.score.done}/${cell.score.total} daily habits completed" }
+    let detail = match cell.verdict {
+        .Complete => "All daily habits completed"
+        .Empty => "No tracked data"
+        .Freeze => "Freeze used to preserve streak"
+        .InProgress => "Still in progress"
+        .Missed => "Day ended incomplete"
+        .Excused(.Moved) => "Unfinished habits moved"
+        .Excused(.Rest) => "Rest day preserved streak"
+        .Excused(.Sick) => "Sick day preserved streak"
+    }
+    "${cell.date.label("%a %e %b %Y")}\n$done\n$detail"
+}
+
+fn month_table(h: HistoryState, today: Date, mut v: ui.View<Msg>, p: Palette) {
+    let days = h.month()
+    v.col("month-days", ui.Box { gap: 20.0 }) { mut v =>
+        v.row("title", ui.Box { gap: 12.0, align: .Baseline }) { mut v =>
+            line(mut v, "name", h.date.label("%B %Y"), Type { size: 18.0, line: 28.0, face: .BoldTight }, p.foreground)
+            line(mut v, "count", "${days.len()} tracked days", BODY, p.muted_text)
+        }
+        if days.is_empty() {
+            empty_box(mut v, "No history for this month.", p) { mut _v => }
+        } else {
+            let fill = p.mix(p.card, 0.55)
+            let p = p.on(fill)
+            let style = v.style(ui.Style {
+                bg: .Some(ink(fill)), border: .Some(ink(p.mix(p.border, 0.7))), border_w: 1.0, radius: 20.0
+                pad: ui.Insets.xy(9.0, 1.0), clip_children: true
+            })
+            v.col("table", ui.Box { style }) { mut v =>
+                let head = v.style(ui.Style { bg: .Some(ink(p.mix(p.muted, 0.25))) })
+                v.stack("names", ui.Box { style: head, h: .Fixed { pt: 32.0 } }) { mut v =>
+                    table_row(mut v, 12.0) { mut v, i, w =>
+                        let name = ["Day", "Date", "Complete", "Focus", "Status", "Misses"][i]
+                        line_in(mut v, name, name, w, SMALL.cut(.Medium), p.muted_text)
+                    }
+                }
+                let chosen = match h.day() { .Some(d) => d.summary.date, .None => h.date }
+                for i in 0..days.len() {
+                    separator(mut v, "line$i", p.mix(p.border, 0.55))
+                    day_row(days[i], days[i].summary.date == chosen, days[i].summary.date == today, mut v, p)
+                }
+            }
+        }
+    }
+}
+
+/// The six columns of the table: `cell` draws one, given its number and width.
+@inline
+fn table_row(mut v: ui.View<Msg>, pad: f32, cell: |mut ui.View<Msg>, u64, ui.Sizing| -> ()) {
+    let style = v.style(ui.Style { pad: ui.Insets { left: pad, top: 0.0, right: 2.0, bottom: 0.0, specified: true } })
+    v.row("cells", ui.Box { style, h: .Fill, gap: 12.0, align: .Center }) { mut v =>
+        let widths: [ui.Sizing; 6] = [.Fixed { pt: 72.0 }, .Fill, .Fixed { pt: 72.0 }, .Fixed { pt: 80.0 }, .Fixed { pt: 80.0 }, .Fixed { pt: 38.0 }]
+        for i in 0..6 { cell(mut v, i, widths[i]) }
+    }
+}
+
+fn day_row(d: PastDay, chosen: bool, today: bool, mut v: ui.View<Msg>, p: Palette) {
+    let shade = if chosen { p.mix(p.primary, 0.05) } else { p.surface }
+    let style = v.style(ui.Style { bg: .Some(ink(shade)), hover_bg: .Some(ink(if chosen { shade } else { p.mix(p.muted, 0.35) })) })
+    let date = d.summary.date
+    let score = d.rings.total()
+    let p = p.on(shade)
+    v.stack(date.key(), ui.Box { style, h: .Fixed { pt: 40.0 } }) { mut v =>
+        v.on_click(.SelectDate(date))
+        v.describe(if chosen { ui.SELECTED } else { 0 }, date.label("%A %e %B"))
+        if chosen { fill(mut v, "mark", .Fixed { pt: 2.0 }, .Fill, 0.0, p.primary) }
+        table_row(mut v, 14.0) { mut v, i, w =>
+            match i {
+                0 => line_in(mut v, "day", if today { "Today" } else { date.label("%a") }, w, BODY.cut(.Medium), p.foreground)
+                1 => line_in(mut v, "date", date.label("%e %b"), w, BODY, p.muted_text)
+                2 => line_in(mut v, "percent", "${d.percent()}%", w, BODY.cut(.Medium), p.foreground)
+                3 => line_in(mut v, "focus", hours_minutes(d.minutes), w, BODY, p.muted_text)
+                4 => v.row("status", ui.Box { w }) { mut v => verdict_badge(mut v, "badge", d.summary.verdict(today), p) }
+                _ => v.row("misses", ui.Box { w, justify: .Center }) { mut v =>
+                    pill(mut v, "count", "${score.total - score.done}", SMALL.cut(.Medium), 20.0, 6.0, .Some(p.muted), .None, p.muted_text)
+                }
+            }
+        }
+    }
+}

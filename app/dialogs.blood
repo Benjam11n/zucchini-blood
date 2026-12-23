@@ -14,6 +14,6 @@ fn draw_dialog(app: App, mut v: ui.View<Msg>, p: Palette) {
         .Features(at) => features_dialog(app, at, mut v, p)
         .ClearData => clear_dialog(mut v, p)
         .Restore(preview, modified) => restore_dialog(app, preview, modified, mut v, p)
-        .HistoryDay => {}
+        .HistoryDay => if v.vp().w < 1024.0 { day_dialog(app, mut v, p) }
     }
 }
