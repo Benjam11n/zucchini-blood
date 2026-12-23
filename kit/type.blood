@@ -82,6 +82,9 @@ pub const LARGE: Type = Type { size: 16.0, line: 24.0 }
 /// The same size of text in another cut.
 pub fn Type.cut(t: Type, face: Face) -> Type { Type { face, ..t } }
 
+/// The same text on taller or shorter lines.
+pub fn Type.tall(t: Type, line: f32) -> Type { Type { line, ..t } }
+
 pub fn Type.font(t: Type) -> ui.Font { ui.Font { size_pt: t.size, face: t.face.slot(), explicit_face: true } }
 
 pub fn Type.style(t: Type, color: u32) -> ui.Style { ui.Style { color: .Some(ink(color)), font: t.font() } }

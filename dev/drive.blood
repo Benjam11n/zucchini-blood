@@ -1,7 +1,7 @@
 namespace zucchini_dev
 
 /// Runs the app without a window on the data in `folder`, and does what `script` says, one step per line:
-/// "click X Y", "drag X Y DX DY", "scroll X Y DX DY", "key CODE [MODS]", "text WORDS", "hotkey ID",
+/// "move X Y", "click X Y", "drag X Y DX DY", "scroll X Y DX DY", "key CODE [MODS]", "text WORDS", "hotkey ID",
 /// "wait MS" and "shot FILE". "widget" before a step means the focus widget instead of the main window.
 fn drive(folder: str, script: str)
     needs { sql.Db, zucchini.Snapshots, zucchini.SQLite, zucchini.Mac, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
@@ -19,6 +19,7 @@ fn drive(folder: str, script: str)
         let pane: zucchini.Pane = if words[0] == "widget" { words = words[1..words.len()].to_vec(); .Widget } else { .Main }
         let n: Vec<i32> = [(std.num.parse_i64(w) ?? 0).to_i32() for w in words]
         match words[0] {
+            "move" => post(mut runner, pane, ui.engine.EV_MOVE, 0, n[1] * 16, n[2] * 16)
             "click" => for kind in [ui.engine.EV_MOVE, ui.engine.EV_DOWN, ui.engine.EV_UP] {
                 post(mut runner, pane, kind, 0, n[1] * 16, n[2] * 16)
                 settle(mut runner, mut app, 0)

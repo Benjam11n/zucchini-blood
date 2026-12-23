@@ -1,0 +1,55 @@
+namespace zucchini
+
+pub enum TipSide { Middle, Left, Right }
+
+/// Explains the element just drawn while the pointer is on it. `body` draws the element.
+/// `side` is the edge the explanation lines up with, for elements near the edge of the window.
+@inline
+pub fn explained<M>(
+    mut v: ui.View<M>,
+    key: str,
+    text: str,
+    box: ui.Box,
+    side: TipSide,
+    p: Palette,
+    body: |mut ui.View<M>| -> (),
+) {
+    let shown = v.hover_within(v.scope_id().child(key))
+    let (w, h) = (box.w, box.h)
+    v.stack(key, box) { mut v =>
+        v.col("element", ui.Box { w, h }) { mut v => body(mut v) }
+        // Only what can be pressed or dragged knows of the pointer.
+        v.rect("cover", ui.Box { h: .Fill })
+        v.decorative()
+        v.on_drag { _ev => .None }
+        if shown { tip(mut v, text, side, p) }
+    }
+}
+
+const TIP_WIDTH: f32 = 264.0
+
+/// The box with the text, just above the group being drawn. Its height adds nothing to the group.
+fn tip<M>(mut v: ui.View<M>, text: str, side: TipSide, p: Palette) {
+    let lines: Vec<str> = []
+    for part in text.split("\n") {
+        for each in wrap(mut v, part, TIP_WIDTH, SMALL) { lines.push(each.clone()) }
+    }
+    let style = v.style(ui.Style {
+        overlay: true
+        blocks_input: false
+        bg: .Some(ink(p.foreground))
+        radius: 14.0
+        pad: ui.Insets.xy(12.0, 6.0)
+    })
+    let w: f32 = 24.0
+    for each in lines { w = std.num.max(w, v.measure_text(each, SMALL.font()) + 24.0) }
+    let justify: ui.Justify = match side { .Middle => .Center, .Left => .Start, .Right => .End }
+    v.row("tip", ui.Box { h: .Fixed { pt: 0.0 }, justify }) { mut v =>
+        v.col("above", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: 0.0 }, justify: .End }) { mut v =>
+            v.col("box", ui.Box { style, gap: 4.0 }) { mut v =>
+                for i in 0..lines.len() { line(mut v, "line$i", lines[i], SMALL, p.background) }
+            }
+            v.spacer("gap", .Fill, .Fixed { pt: 6.0 })
+        }
+    }
+}

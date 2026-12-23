@@ -29,6 +29,7 @@ fn shoot_pages(folder: str, dark: bool) needs { sql.Db, std.sys.Clock, zucchini.
     settings.theme = if dark { zucchini.Theme.Dark } else { .Light }
     let app = zucchini.App.new(at, settings, zucchini.board(at.date)?, zucchini.load_timer(settings.plan)?)
     app.focus.reload(at)?
+    app.insights = .Some(zucchini.insights(at.date, app.range)?)
     app.cursor = app.board.rows().get_cloned(0)
     let prefix = if dark { "dark" } else { "light" }
     for (tab, name, h) in [
@@ -52,7 +53,7 @@ fn shoot_pages(folder: str, dark: bool) needs { sql.Db, std.sys.Clock, zucchini.
     app.editor.open = .None
     for page in zucchini.pages() {
         app.page = page
-        let h: f32 = match page { .Focus => 1600.0, .History | .Insights | .Settings => 1250.0, _ => 792.0 }
+        let h: f32 = match page { .Focus => 1600.0, .Insights => 1471.0, .History | .Settings => 1250.0, _ => 792.0 }
         let _ = shoot(app, 1080.0, h, "$folder/$prefix-${page.label()}.png")
     }
 }

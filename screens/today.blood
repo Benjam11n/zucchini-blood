@@ -193,7 +193,7 @@ fn repeats(rows: [PeriodRow], goals: [GoalProgress], f: Frequency) -> bool {
 }
 
 /// "Tue 22 Dec"
-fn short_day(d: Date) -> str { "${d.label("%a")} ${d.day()} ${d.label("%b")}" }
+fn short_day(d: Date) -> str { d.label("%a %e %b") }
 
 fn past_day(app: App, past: DayDetail, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let day = past.day.summary.date

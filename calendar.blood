@@ -71,7 +71,7 @@ pub fn Date.months(d: Date, n: i64) -> Date {
 }
 pub fn Date.label(d: Date, pattern: str) -> str {
     let midnight = std.time.utc(std.time.Timestamp { ns: 0 })
-    std.time.format_civil(std.time.DateTime { date: d.civil(), time: midnight.time }, pattern)
+    std.time.format_civil(std.time.DateTime { date: d.civil(), time: midnight.time }, pattern.replace("%e", "${d.day()}"))
 }
 
 pub fn Date.day(d: Date) -> u64 { d.civil().day.to_u64() }

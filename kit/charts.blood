@@ -1,0 +1,32 @@
+namespace zucchini
+
+/// A line through percentages, oldest first. Values over 100 rise above the box.
+pub fn sparkline<M>(mut v: ui.View<M>, key: str, points: [i64], w: f32, h: f32, color: u32) {
+    // A single point becomes a flat line.
+    let steps = std.num.max(points.len(), 2u64) - 1
+    let places: Vec<ui.canvas.Pt> = []
+    for i in 0..steps + 1 {
+        let value = points[std.num.min(i, points.len() - 1)]
+        places.push(ui.canvas.Pt.new(w * i.to_f32() / steps.to_f32(), h * (1.0 - value.to_f32() / 100.0)))
+    }
+    v.canvas_static(key, ui.Size { w, h }) { mut c =>
+        polyline(mut c, places, ui.canvas.StrokeStyle { width: h / 22.0, ink: ink(color), caps: ui.CAP_ROUND })
+    }
+    v.decorative()
+}
+
+/// Straight lines from each place to the next.
+pub fn polyline(mut c: ui.canvas.Ctx, places: [ui.canvas.Pt], style: ui.canvas.StrokeStyle) {
+    for i in 1..places.len() { c.line(places[i - 1], places[i], style) }
+}
+
+/// A ring that is filled clockwise up to `share`, from 0 to 1.
+pub fn gauge<M>(mut v: ui.View<M>, key: str, size: f32, width: f32, share: f32, color: u32, track: u32) {
+    let center = ui.canvas.Pt.new(size / 2.0, size / 2.0)
+    let radius = (size - width) / 2.0
+    v.canvas_static(key, ui.Size { w: size, h: size }) { mut c =>
+        c.arc(center, radius, 0.0, TAU, ui.canvas.StrokeStyle { width, ink: ink(track) })
+        c.arc(center, radius, -TAU / 4.0, TAU * (share - 0.25), ui.canvas.StrokeStyle { width, ink: ink(color) })
+    }
+    v.decorative()
+}
