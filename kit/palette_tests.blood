@@ -1,0 +1,7 @@
+namespace zucchini
+
+test "colors mix like CSS" {
+    assert over(0x000000, 0xFFFFFF, 0.5) == 0x808080
+    assert over(0x0D120F, 0x75A386, 1.0) == 0x75A386
+    assert bright(0x80FF10, 2.0) == 0xFFFF20
+}

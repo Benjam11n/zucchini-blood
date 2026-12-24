@@ -1,0 +1,32 @@
+namespace zucchini
+
+const PARTY_PIECES: u64 = 28
+
+/// Confetti and the mascot, for a day that is complete.
+fn draw_party(app: App, party: Party, mut v: ui.View<Msg>, p: Palette) {
+    let size = v.vp()
+    let s = app.settings
+    let colors: [u32; 4] = [s.style(.Fitness).color, p.secondary, s.style(.Productivity).color, s.style(.Nutrition).color]
+    let style = v.style(ui.Style { overlay: true, blocks_input: false })
+    v.stack("party", ui.Box { style, h: .Fill }) { mut v =>
+        v.canvas("confetti", size) { mut c, t =>
+            let ms = if t.ns > party.start_ns { (t.ns - party.start_ns).to_f32() / 1_000_000.0 } else { 0.0 }
+            c.set_overlay(true)
+            for i in 0..PARTY_PIECES {
+                let life = (ms - i.to_f32() * 12.0) / 1450.0
+                if life <= 0.0 || life >= 1.0 { continue }
+                let out = 1.0 - (1.0 - life) * (1.0 - life)
+                let x = size.w / 2.0 + (i.to_f32() * 19.0 - 260.0) * out
+                let y = size.h / 2.0 - (250.0 + ((i * 97) % 250).to_f32()) * out + 500.0 * life * life
+                let turn = ((i * 53) % 70).to_f32() * 0.0175 + life * 3.3
+                let (dx, dy) = (std.f32.cos(turn) * 5.0, std.f32.sin(turn) * 5.0)
+                let shade = ui.Color.from_rgb(colors[i % 4], 1.0 - life * life)
+                c.line(ui.canvas.Pt.new(x - dx, y - dy), ui.canvas.Pt.new(x + dx, y + dy), ui.canvas.StrokeStyle { width: 6.0, ink: shade })
+            }
+        }
+        v.decorative()
+        v.col("middle", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            draw_picture(mut v, "mascot", .Celebrate, 128.0, 0.0, app.art)
+        }
+    }
+}

@@ -1,0 +1,27 @@
+namespace zucchini
+
+test "history joins settled days, scores and focus with a live today" {
+    provide { std.sys.SystemFs, SQLite, Database(":memory:", .Edit) } {
+        migrate("migrations")?
+        let d = date("2026-12-20")?
+        let at = Moment { date: d, ms: millis("2026-12-20T12:00:00Z")?, minute: 720 }
+        create_habit(HabitDraft { name: "Read", category: .Fitness }, at)?
+        toggle_habit(1, at)?
+        record_session(Session { set: "a", kind: .Completed, started: Stamp { ms: 0 }, ended: Stamp { ms: 0 }, seconds: 3900 }, d)?
+        sync_days(d.plus(1))?
+        let today = checklist(d.plus(1))?
+        let year = year_span(2026)?
+        let days = past_days(year, today)?
+        assert [x.percent() for x in days] == [0, 100]
+        assert days[0].summary.verdict(true) == .InProgress && days[1].minutes == 65
+        let month = month_stats(days)
+        assert month.average == 50 && month.perfect == 1 && hours_minutes(month.minutes) == "1h 05m"
+        let cells = contribution_cells(days, year, today.day)
+        assert cells.len() % 7 == 0 && cells[0].date.weekday() == 0
+        assert [c.intensity for c in cells if c.date == d] == [4]
+        let .Some(detail) = day_detail(d, today)? else { fail sql.Error.NotFound }
+        assert detail.habits[0].name == "Read" && detail.habits[0].done()
+        assert day_detail(d.plus(-1), today)?.is_none()
+        assert history_years(d)? == [2026]
+    }
+}

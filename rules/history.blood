@@ -1,0 +1,149 @@
+namespace zucchini
+
+@derive(Copy, Eq)
+pub struct PastDay {
+    summary: Summary
+    rings: Rings
+    minutes: i64
+}
+
+pub fn PastDay.percent(d: PastDay) -> u64 {
+    let score = d.rings.total()
+    if score.total == 0 { if d.summary.complete { 100 } else { 0 } } else { score.percent() }
+}
+
+@derive(Copy, sql.Row)
+struct DayScore { pub date: Date, pub category: Category, pub done: u64, pub total: u64 }
+
+/// Today has no summary yet; it shows what the day would be worth if it ended now.
+pub fn Checklist.summary(c: Checklist) -> Summary {
+    Summary { date: c.day, complete: c.rings.total().complete(), frozen: false, streak: c.streak.current, status: c.status }
+}
+
+/// The settled days of the span and today, newest first.
+pub fn past_days(span: Period, today: Checklist) -> Vec<PastDay> needs { sql.Db } fails { sql.Error } {
+    let days: Vec<PastDay> = []
+    let at = Map.new<Date, u64>()
+    if span.has(today.day) {
+        at.insert(today.day, 0)
+        days.push(PastDay { summary: today.summary(), rings: today.rings, minutes: 0 })
+    }
+    let settled = summaries(span)?
+    settled.reverse()
+    for s in settled {
+        if s.date.days >= today.day.days { continue }
+        at.insert(s.date, days.len())
+        days.push(PastDay { summary: s, rings: Rings {}, minutes: 0 })
+    }
+    let scores = sql.query_as<DayScore>("""
+        SELECT period_start AS date, habit_category AS category, sum(completed) AS done, count(*) AS total
+        FROM habit_period_status WHERE frequency='daily' AND period_start BETWEEN ? AND ? GROUP BY 1, 2
+    """, [sql.text(span.start.key()), sql.text(span.end.key())])?
+    for s in scores {
+        if s.date == today.day { continue }
+        if at.lookup(s.date) is .Some(i) { days[i].rings.scores[s.category.index()] = Score { done: s.done, total: s.total } }
+    }
+    for f in focus_days(span)? {
+        if at.lookup(f.date) is .Some(i) { days[i].minutes = focus_minutes(f.seconds) }
+    }
+    days
+}
+
+pub struct DayDetail { day: PastDay, habits: Vec<Mark>, goals: Vec<GoalProgress> }
+
+/// A settled day shows its snapshots; today shows the habits as they are now.
+pub fn day_detail(d: Date, today: Checklist) -> Option<DayDetail> needs { sql.Db } fails { sql.Error } {
+    let found = past_days(Period { start: d, end: d }, today)?
+    if found.is_empty() { return .None }
+    if d == today.day {
+        let habits: Vec<Mark> = [h.mark(d) for h in today.habits if h.due(d)]
+        return .Some(DayDetail { day: found[0], habits: move habits, goals: progress_on(goals()?, d)? })
+    }
+    let habits = sql.query_as<Mark>("$MARKS WHERE ? BETWEEN period_start AND period_end ORDER BY habit_sort_order, habit_id",
+        [sql.text(d.key())])?
+    .Some(DayDetail { day: found[0], habits: move habits, goals: progress_on(goals_on(d)?, d)? })
+}
+
+fn Routine.mark(h: Routine, day: Date) -> Mark {
+    let span = period(h.frequency, day)
+    Mark {
+        habit: h.id, name: h.name.clone(), category: h.category, frequency: h.frequency, order: 0
+        target: h.target.to_u64(), count: h.count.to_u64(), completed: h.done(), finished: .None
+        start: span.start, end: span.end
+    }
+}
+
+@derive(Copy, sql.Row)
+struct Year { pub year: i64 }
+
+/// This year and every year with settled days, newest first.
+pub fn history_years(today: Date) -> Vec<i64> needs { sql.Db } fails { sql.Error } {
+    let years: Vec<i64> = [today.year()]
+    for row in sql.query_as<Year>("SELECT DISTINCT cast(substr(date,1,4) AS integer) AS year FROM daily_summary", [])? {
+        if !years.contains(row.year) { years.push(row.year) }
+    }
+    years.sort_by(|a, b| b.cmp(a))
+    years
+}
+
+pub fn year_span(year: i64) -> Period fails { sql.Error } {
+    Period { start: date("$year-01-01")?, end: date("$year-12-31")? }
+}
+
+@derive(Copy)
+pub struct Cell {
+    date: Date
+    verdict: Verdict
+    score: Score
+    /// 0 for nothing done, up to 4 for the busiest day of the year.
+    intensity: u64
+}
+
+/// The days of a year padded to whole weeks, in date order.
+pub fn contribution_cells(days: [PastDay], year: Period, today: Date) -> Vec<Cell> {
+    let most: u64 = 1
+    let by_date = Map.new<Date, PastDay>()
+    for d in days {
+        most = std.num.max(most, d.rings.total().done)
+        by_date.insert(d.summary.date, d)
+    }
+    let cells: Vec<Cell> = []
+    for n in year.start.sunday().days..year.end.sunday().days + 7 {
+        let date = Date { days: n }
+        cells.push(match by_date.lookup(date) {
+            .Some(d) => {
+                let score = d.rings.total()
+                Cell { date, verdict: d.summary.verdict(date == today), score, intensity: (score.done * 4 + most - 1) / most }
+            }
+            .None => Cell { date, verdict: .Empty, score: Score {}, intensity: 0 }
+        })
+    }
+    cells
+}
+
+@derive(Copy)
+pub struct MonthStats {
+    average: u64
+    perfect: u64
+    minutes: i64
+    best: Option<PastDay>
+}
+
+/// `days` are newest first; an equal day does not replace the best one so far.
+pub fn month_stats(days: [PastDay]) -> MonthStats {
+    let percent: u64 = 0
+    let perfect: u64 = 0
+    let minutes = 0i64
+    let best: Option<PastDay> = .None
+    for d in days {
+        percent += d.percent()
+        minutes += d.minutes
+        if d.summary.complete { perfect += 1 }
+        best = match best {
+            .Some(b) if (b.percent(), b.minutes) >= (d.percent(), d.minutes) => .Some(b)
+            _ => .Some(d)
+        }
+    }
+    let n = std.num.max(1u64, days.len())
+    MonthStats { average: (percent + n / 2) / n, perfect, minutes, best }
+}

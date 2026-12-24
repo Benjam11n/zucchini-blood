@@ -1,0 +1,22 @@
+namespace zucchini
+
+test "a week is graded from its snapshots" {
+    provide { std.sys.SystemFs, SQLite, Database(":memory:", .Edit) } {
+        migrate("migrations")?
+        let monday = date("2026-12-14")?
+        let at = Moment { date: monday, ms: millis("2026-12-14T12:00:00Z")?, minute: 720 }
+        create_habit(HabitDraft { name: "Read" }, at)?
+        create_habit(HabitDraft { name: "Run", frequency: .Weekly, target: 4 }, at)?
+        toggle_habit(1, at)?
+        change_progress(2, 1, at)?
+        sync_days(monday.plus(7))?
+        let weeks = reviewed_weeks(monday.plus(8))?
+        assert weeks[0].week.span_label() == "Dec 14 - Dec 20"
+        let r = review(weeks[0].week)?
+        assert r.habits.len() == 2 && r.grid.len() == 1
+        assert r.score == Score { done: 2, total: 11 }
+        assert r.days[0].verdict == .Complete && r.days[1].verdict == .Excused(.Moved)
+        assert r.missed[0].name == "Read" && r.perfect == 1
+        assert r.grid[0].slots[0] is .Complete && r.grid[0].slots[6] is .Missed
+    }
+}

@@ -1,0 +1,29 @@
+namespace zucchini
+
+test "the timer and its sessions survive a round trip" {
+    provide { std.sys.SystemFs, SQLite, Database(":memory:", .Edit) } {
+        migrate("migrations")?
+        let plan = Plan { focus: 1500 }
+        assert load_timer(plan)? == Timer.idle(plan)
+        let t = Timer.idle(plan).toggle(plan, "a", 5000)
+        save_timer(t, 5000)?
+        assert load_timer(Plan {})? == t
+        save_timer(t.toggle(plan, "a", 9000), 9000)?
+        assert load_timer(plan)?.left(0) == 1_496_000
+        let long = Timer { stage: .Break { set: "a", kind: .Long, clock: .Paused { left: 7 } }, cycles: 2 }
+        save_timer(long, 0)?
+        assert load_timer(plan)? == long
+
+        let day = date("1970-01-01")?
+        record_session(block(0, .Completed), day)?
+        record_session(block(0, .Completed), day)?
+        record_session(block(30 * MINUTE, .Partial), day)?
+        let runs = focus_runs(recent_sessions(30)?, Timer {}, 0)
+        assert runs.len() == 1 && runs[0].span == 55 && runs[0].seconds() == 2400
+        assert [s.part for s in runs[0].segments] == [Part.Focus, .Pause, .Break, .Partial, .Pause]
+    }
+}
+
+fn block(start: i64, kind: Entry) -> Session {
+    Session { set: "a", kind, started: Stamp { ms: start }, ended: Stamp { ms: start + 25 * MINUTE }, seconds: 1200 }
+}

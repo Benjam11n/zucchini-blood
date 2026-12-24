@@ -1,0 +1,25 @@
+namespace zucchini
+
+/// The messages in the corner of the window.
+fn draw_toasts(app: App, mut v: ui.View<Msg>, p: Palette) {
+    if app.toasts.is_empty() { return }
+    v.col("toasts", ui.Box { h: .Fill, gap: 8.0, justify: .End, pad: ui.Insets.all(16.0) }) { mut v =>
+        for i in 0..app.toasts.len() {
+            let t = app.toasts[i]
+            let style = v.style(ui.Style {
+                overlay: true, bg: .Some(ink(p.background)), border: .Some(ink(p.border)), border_w: 1.0, radius: 16.0, pad: ui.Insets.all(13.0)
+            })
+            v.row_ix(i, ui.Box { style, w: .Fixed { pt: 356.0 }, gap: 12.0, align: .Center }) { mut v =>
+                if t.picture is .Some(picture) {
+                    draw_picture(mut v, "picture", picture, 48.0, 0.0, app.art)
+                } else {
+                    glyph(mut v, "icon", .AlertTriangle, 16.0, p.destructive)
+                }
+                v.col("text", ui.Box { gap: 2.0 }) { mut v =>
+                    paragraph(mut v, "title", t.title, 256.0, BODY.cut(.Medium), p.foreground)
+                    if !t.body.is_empty() { paragraph(mut v, "body", t.body, 256.0, SMALL, p.muted_text) }
+                }
+            }
+        }
+    }
+}

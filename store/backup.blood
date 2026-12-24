@@ -1,0 +1,209 @@
+namespace zucchini
+
+pub enum BackupFault {
+    Unreadable
+    Corrupt
+    UnexpectedTable(str)
+    MissingTable(str)
+    MissingColumn { table: str, column: str }
+}
+
+pub fn BackupFault.text(f: BackupFault) -> str {
+    match f {
+        .Unreadable => "This file is not a readable Zucchini backup."
+        .Corrupt => "SQLite integrity check failed."
+        .UnexpectedTable(t) => "Backup contains an unexpected table: $t."
+        .MissingTable(t) => "Backup is missing the Zucchini $t table."
+        .MissingColumn { table, column } => "Backup is missing the Zucchini $table.$column column."
+    }
+}
+
+/// The oldest schema a backup may have: later columns come from its missing migrations.
+const REQUIRED: str = """
+daily_summary all_completed completed_at date day_status freeze_used streak_count_after_day
+day_status created_at date kind
+focus_quota_goals archived_at created_at frequency id is_archived target_minutes
+focus_sessions completed_at completed_date duration_seconds entry_kind id started_at timer_session_id
+focus_timer_state break_variant completed_focus_cycles cycle_id ends_at focus_duration_ms id last_completed_break_completed_at last_completed_break_timer_session_id last_completed_break_variant last_updated_at phase remaining_ms started_at status timer_session_id
+habit_period_status completed completed_count frequency habit_category habit_created_at habit_id habit_name habit_selected_weekdays habit_sort_order habit_target_count period_end period_start
+habit_streak_state best_streak current_streak habit_id last_evaluated_date
+habits category created_at frequency id is_archived name selected_weekdays sort_order target_count
+reminder_runtime_state id last_midnight_warning_sent_at last_missed_reminder_sent_at last_reminder_sent_at snoozed_until
+settings category_preferences focus_cycles_before_long_break focus_default_duration_seconds focus_long_break_seconds focus_short_break_seconds id launch_at_login minimize_to_tray reminder_enabled reminder_snooze_minutes reminder_time reset_focus_timer_shortcut theme_mode toggle_focus_timer_shortcut wind_down_time
+streak_state available_freezes best_streak current_streak id last_evaluated_date
+"""
+
+@derive(sql.Row)
+struct Name { pub name: str }
+
+fn columns(table: str) -> Vec<str> needs { sql.Db } fails { sql.Error } {
+    [n.name.clone() for n in sql.query_as<Name>("SELECT name FROM pragma_table_info(?)", [sql.text(table)])?]
+}
+
+/// Checks the open database before anything of it replaces the user's data.
+fn check_backup() needs { sql.Db } fails { sql.Error, BackupFault } {
+    if sql.scalar<str>("PRAGMA integrity_check(1)", [])? != "ok" { fail .Corrupt }
+    let known = tables()
+    for t in retired_tables() { known.push(t.clone()) }
+    let present: Vec<str> = []
+    for t in sql.query_as<Name>("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'", [])? {
+        if t.name != "__drizzle_migrations" && !known.contains(t.name) { fail .UnexpectedTable(t.name.clone()) }
+        present.push(t.name.clone())
+    }
+    for line in REQUIRED.trim().lines() {
+        let words = line.split(" ")
+        if !present.contains(words[0]) { fail .MissingTable(words[0].clone()) }
+        let found = columns(words[0])?
+        for column in words {
+            if column != words[0] && !found.contains(column) {
+                fail .MissingColumn { table: words[0].clone(), column: column.clone() }
+            }
+        }
+    }
+}
+
+@derive(sql.Row)
+pub struct BackupHabit {
+    pub name: str
+    pub category: Category
+    pub frequency: Frequency
+    pub weekdays: Weekdays
+    pub target: i64
+    pub paused: bool
+}
+
+pub struct BackupPreview {
+    path: str
+    name: str
+    bytes: u64
+    modified: i64
+    habits: i64
+    completions: i64
+    sessions: i64
+    latest: Option<Date>
+    active: i64
+    /// The first 30 active habits.
+    sample: Vec<BackupHabit>
+}
+
+@derive(Copy, sql.Row)
+struct Counts { pub habits: i64, pub active: i64, pub completions: i64, pub sessions: i64, pub latest: Option<Date> }
+
+fn preview_backup(path: str, stat: std.sys.Stat) -> BackupPreview needs { sql.Db } fails { sql.Error } {
+    let finished = if columns("habit_period_status")?.contains("completed_at") { "completed_at" } else { "NULL" }
+    let paused = if !columns("habit_pause_periods")?.is_empty() {
+        "EXISTS(SELECT 1 FROM habit_pause_periods p WHERE p.habit_id=habits.id AND p.resumed_at IS NULL)"
+    } else if columns("habits")?.contains("paused_at") { "paused_at IS NOT NULL" } else { "0" }
+    let counts = sql.query_one<Counts>("""
+        SELECT (SELECT count(*) FROM habits) AS habits, (SELECT count(*) FROM habits WHERE is_archived=0) AS active,
+          (SELECT count(*) FROM habit_period_status WHERE completed=1) AS completions,
+          (SELECT count(*) FROM focus_sessions) AS sessions,
+          (SELECT max(d) FROM (SELECT substr(max($finished),1,10) d FROM habit_period_status
+            UNION ALL SELECT max(period_start) FROM habit_period_status WHERE completed=1 OR completed_count>0
+            UNION ALL SELECT max(completed_date) FROM focus_sessions)) AS latest
+    """, [])?
+    let sample = sql.query_as<BackupHabit>("""
+        SELECT name, category, frequency, selected_weekdays AS weekdays, target_count AS target, $paused AS paused
+        FROM habits WHERE is_archived=0 ORDER BY sort_order, id LIMIT 30
+    """, [])?
+    BackupPreview {
+        path: path.clone(), name: file_name(path), bytes: stat.len, modified: stat.modified.ns / 1_000_000
+        habits: counts.habits, active: counts.active, completions: counts.completions, sessions: counts.sessions
+        latest: counts.latest, sample: move sample
+    }
+}
+
+pub fn file_name(path: str) -> str {
+    let cut = std.text.rfind(path, "/") catch { std.NotFound => return path.clone() }
+    path[cut + 1..path.len()].clone()
+}
+
+/// Opens the file read-only, so looking at a backup never changes it.
+pub fn inspect_backup(path: str) -> BackupPreview needs { SQLite, std.sys.Fs } fails { BackupFault } {
+    try {
+        let stat = std.sys.Fs.stat(path)?
+        provide { Database(path, .Read) } {
+            check_backup()?
+            return preview_backup(path, stat)?
+        }
+    } catch {
+        std.sys.IoError { .. } => fail .Unreadable
+        BackupFault.Corrupt => fail .Corrupt
+        BackupFault.Unreadable => fail .Unreadable
+        BackupFault.UnexpectedTable(t) => fail .UnexpectedTable(t)
+        BackupFault.MissingTable(t) => fail .MissingTable(t)
+        BackupFault.MissingColumn { table, column } => fail .MissingColumn { table, column }
+        _ => fail .Unreadable
+    }
+}
+
+/// "20261223" and "20261223-101500", in UTC so that names sort by age.
+fn compact(ms: i64) -> str {
+    let utc = std.time.utc(std.time.Timestamp { ns: ms * 1_000_000 })
+    std.time.format_civil(utc, "%Y%m%d-%H%M%S")
+}
+
+pub fn backup_name(day: Date) -> str { "zucchini-backup-${day.key().replace("-", "")}.db" }
+
+/// Swaps in a checked backup. The current data is kept beside the database first,
+/// and comes back if the backup cannot be brought up to date.
+pub fn restore_backup(source: str, folder: str, migrations: str, ms: i64)
+    needs { sql.Db, Snapshots, SQLite, std.sys.Fs } fails { sql.Error, BackupFault } {
+    let _ = inspect_backup(source)?
+    let safety = "$folder/zucchini-before-import-${compact(ms).replace("-", "")}${three(ms % 1000)}.db"
+    Snapshots.export_to(safety)?
+    if (try adopt(source, migrations)) is .Err(e) {
+        Snapshots.import_from(safety)?
+        fail e
+    }
+}
+
+fn adopt(source: str, migrations: str) needs { sql.Db, Snapshots, std.sys.Fs } fails { sql.Error } {
+    Snapshots.import_from(source)?
+    migrate(migrations)?
+}
+
+fn three(n: i64) -> str { "${1000 + n}"[1..4].clone() }
+
+pub fn clear_data(migrations: str) needs { sql.Db, std.sys.Fs } fails { sql.Error } {
+    for t in sql.query_as<Name>("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'", [])? {
+        sql.exec_script("DROP TABLE \"${t.name}\"")?
+    }
+    sql.exec_script("DELETE FROM sqlite_sequence")?
+    migrate(migrations)?
+}
+
+fn backup_due(cadence: Cadence, last: Option<Stamp>, ms: i64) -> bool {
+    let every = match cadence { .Off => return false, .Daily => 86_400_000i64, .Weekly => 7 * 86_400_000 }
+    if last is .Some(at) { ms - at.ms >= every } else { true }
+}
+
+pub fn last_backup() -> Option<Stamp> needs { sql.Db } fails { sql.Error } {
+    sql.scalar_opt<Stamp>("SELECT auto_backup_last_run_at FROM settings WHERE id=1", [])?
+}
+
+fn is_auto(name: str) -> bool { name.len() == 32 && name.starts_with("zucchini-auto-") && name.ends_with(".db") }
+
+/// Automatic backups in the folder, newest first.
+fn auto_backups(folder: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    if !std.sys.Fs.exists(folder)? { return [] }
+    let names: Vec<str> = [f.name.clone() for f in std.sys.Fs.list(folder)? if is_auto(f.name)]
+    names.sort_by(|a, b| b.cmp(a))
+    ["$folder/$n" for n in names]
+}
+
+pub fn newest_backup(folder: str) -> Option<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    auto_backups(folder)?.get_cloned(0)
+}
+
+/// Keeps only the newest automatic backup.
+pub fn run_backup_if_due(cadence: Cadence, folder: str, ms: i64) -> bool
+    needs { sql.Db, Snapshots, std.sys.Fs } fails { sql.Error, std.sys.IoError } {
+    if !backup_due(cadence, last_backup()?, ms) { return false }
+    std.sys.Fs.make_dir_all(folder)?
+    Snapshots.export_to("$folder/zucchini-auto-${compact(ms)}.db")?
+    let _ = sql.exec("UPDATE settings SET auto_backup_last_run_at=? WHERE id=1", [sql.text(iso(ms))])?
+    let all = auto_backups(folder)?
+    for i in 1..all.len() { std.sys.Fs.remove(all[i])? }
+    true
+}

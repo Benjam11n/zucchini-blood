@@ -1,0 +1,271 @@
+namespace zucchini
+
+impl sql.FromVal for Date {
+    fn from_val(v: sql.Val) -> Date fails { sql.Error } {
+        let .Text(s) = v else { fail .Decode }
+        date(s)?
+    }
+}
+
+@derive(Copy, Eq)
+pub struct Weekdays { mask: u8 = 127 }
+
+pub fn Weekdays.has(w: Weekdays, day: u64) -> bool {
+    day < 7 && (w.mask & (1u8 << day.to_u8())) != 0
+}
+
+pub fn Weekdays.toggle(w: Weekdays, day: u64) -> Weekdays {
+    if day >= 7 { return w }
+    let next = w.mask ^ (1u8 << day.to_u8())
+    Weekdays { mask: if next == 0 { 127 } else { next } }
+}
+
+pub fn Weekdays.value(w: Weekdays) -> sql.Val {
+    if w.mask == 127 { return .Null }
+    let days: Vec<u64> = [i for i in 0..7 if w.has(i)]
+    .Text(std.json.encode(days))
+}
+
+impl sql.FromVal for Weekdays {
+    fn from_val(v: sql.Val) -> Weekdays fails { sql.Error } {
+        if v is .Null { return Weekdays {} }
+        let .Text(s) = v else { fail .Decode }
+        let days = std.json.decode<Vec<u64>>(s) catch { std.json.Bad { .. } => fail .Decode }
+        let mask: u8 = 0
+        for i in days {
+            if i >= 7 { fail .Decode }
+            mask |= 1u8 << i.to_u8()
+        }
+        Weekdays { mask: if mask == 0 { 127 } else { mask } }
+    }
+}
+
+@derive(sql.Row)
+pub struct Routine {
+    pub id: i64
+    pub name: str
+    pub category: Category
+    pub frequency: Frequency
+    pub weekdays: Weekdays
+    pub target: i64
+    pub paused: bool
+    pub count: i64
+    pub settled: u64
+    pub best: u64
+}
+
+/// Today only counts towards a streak once the habit is done; an excused day leaves it alone.
+pub fn Routine.streak(h: Routine, excused: bool) -> u64 {
+    h.settled + if h.done() && !excused { 1u64 } else { 0u64 }
+}
+
+pub fn Routine.done(h: Routine) -> bool { h.count >= h.target }
+pub fn Routine.due(h: Routine, day: Date) -> bool {
+    !h.paused && (h.frequency != .Daily || h.weekdays.has(day.weekday()))
+}
+
+pub struct HabitDraft {
+    name: str = ""
+    category: Category = .Productivity
+    frequency: Frequency = .Daily
+    weekdays: Weekdays = Weekdays {}
+    target: i64 = 1
+}
+
+pub fn Routine.draft(h: Routine) -> HabitDraft {
+    HabitDraft { name: h.name.clone(), category: h.category, frequency: h.frequency, weekdays: h.weekdays, target: h.target }
+}
+
+/// A new frequency starts without a weekday limit, and its period may hold fewer times.
+pub fn HabitDraft.at_frequency(move form: HabitDraft, f: Frequency) -> HabitDraft {
+    let target = std.num.min(form.target, f.limit())
+    HabitDraft { frequency: f, weekdays: Weekdays {}, target, ..form }
+}
+
+/// The most characters in the name of a habit.
+pub const HABIT_NAME: u64 = 120
+
+pub fn routines(day: Date) -> Vec<Routine> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<Routine>("""
+        SELECT h.id, h.name, h.category, h.frequency, h.selected_weekdays AS weekdays, h.target_count AS target,
+          EXISTS (SELECT 1 FROM habit_pause_periods p WHERE p.habit_id=h.id
+             AND date(p.paused_at,'localtime')<=?1 AND (p.resumed_at IS NULL OR date(p.resumed_at,'localtime')>?1)) AS paused,
+          coalesce(s.completed_count,0) AS count, coalesce(k.current_streak,0) AS settled, coalesce(k.best_streak,0) AS best
+        FROM habits h LEFT JOIN habit_period_status s ON s.habit_id=h.id AND s.frequency=h.frequency
+          AND s.period_start=CASE h.frequency WHEN 'daily' THEN ?1 WHEN 'weekly' THEN ?2 ELSE ?3 END
+        LEFT JOIN habit_streak_state k ON k.habit_id=h.id
+        WHERE h.is_archived=0 ORDER BY h.sort_order, h.id
+    """, [sql.text(day.key()), sql.text(day.sunday().key()), sql.text(day.first().key())])?
+}
+
+/// Historical snapshots keep their original title, category, target and ordering.
+pub fn materialize(day: Date, habits: [Routine]) needs { sql.Db } fails { sql.Error } {
+    for h in habits {
+        if !h.due(day) { continue }
+        let span = period(h.frequency, day)
+        let _ = sql.exec("""
+            INSERT OR IGNORE INTO habit_period_status
+              (frequency,habit_id,habit_category,habit_created_at,habit_name,habit_sort_order,
+               period_start,period_end,habit_selected_weekdays,habit_target_count)
+            SELECT frequency,id,category,created_at,name,sort_order,?,?,selected_weekdays,target_count
+              FROM habits WHERE id=?
+        """, [sql.text(span.start.key()), sql.text(span.end.key()), sql.int(h.id)])?
+    }
+}
+
+fn HabitDraft.check(form: HabitDraft) fails { sql.Error } {
+    if !valid_name(form.name, HABIT_NAME) || form.target < 1 || form.target > form.frequency.limit() { fail .Usage }
+}
+
+fn HabitDraft.days(form: HabitDraft) -> sql.Val {
+    if form.frequency == .Daily { form.weekdays.value() } else { .Null }
+}
+
+/// A new habit goes to the top of the list.
+pub fn create_habit(form: HabitDraft, at: Moment) needs { sql.Db } fails { sql.Error } {
+    form.check()?
+    let others: Vec<i64> = [h.id for h in routines(at.date)?]
+    let _ = sql.exec("""
+        INSERT INTO habits(name,category,frequency,selected_weekdays,target_count,created_at,sort_order)
+        VALUES (?,?,?,?,?,?,0)
+    """, [sql.text(form.name.trim()), sql.text(form.category.name()), sql.text(form.frequency.name()),
+        form.days(), sql.int(form.target), sql.text(iso(at.ms))])?
+    let ids: Vec<i64> = [sql.scalar<i64>("SELECT last_insert_rowid()", [])?]
+    ids.append_copy(others)
+    reorder(ids)?
+    materialize(at.date, routines(at.date)?)?
+}
+
+/// A new schedule restarts the current period's row; the progress made in it survives.
+pub fn edit_habit(id: i64, form: HabitDraft, at: Moment) needs { sql.Db } fails { sql.Error } {
+    form.check()?
+    for h in routines(at.date)? {
+        if h.id != id { continue }
+        let moved = h.frequency != form.frequency || h.weekdays != form.weekdays
+        if moved { clear_active_periods(id, at.date)? }
+        let _ = sql.exec("UPDATE habits SET name=?,category=?,frequency=?,selected_weekdays=?,target_count=? WHERE id=?",
+            [sql.text(form.name.trim()), sql.text(form.category.name()), sql.text(form.frequency.name()),
+                form.days(), sql.int(form.target), sql.int(id)])?
+        if moved || h.target != form.target {
+            let count = if h.due(at.date) { std.num.min(h.count, form.target) } else { 0i64 }
+            let list = routines(at.date)?
+            materialize(at.date, list)?
+            if list.find_index(|n| n.id == id && n.due(at.date)).is_some() { refresh_snapshot(id, form.frequency, at.date, count)? }
+        }
+        return
+    }
+    fail .NotFound
+}
+
+fn refresh_snapshot(id: i64, f: Frequency, d: Date, count: i64) needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("""
+        UPDATE habit_period_status SET completed_count=?1, completed=?1>=h.target_count, habit_name=h.name,
+          habit_category=h.category, habit_sort_order=h.sort_order, habit_target_count=h.target_count,
+          habit_selected_weekdays=h.selected_weekdays
+        FROM habits h WHERE h.id=habit_id AND habit_id=?2 AND habit_period_status.frequency=?3 AND period_start=?4
+    """, [sql.int(count), sql.int(id), sql.text(f.name()), sql.text(period(f, d).start.key())])?
+}
+
+fn clear_active_periods(id: i64, day: Date) needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("DELETE FROM habit_period_status WHERE habit_id=? AND period_start<=? AND period_end>=?",
+        [sql.int(id), sql.text(day.key()), sql.text(day.key())])?
+}
+
+fn due_habit(id: i64, day: Date) -> Routine needs { sql.Db } fails { sql.Error } {
+    let list = routines(day)?
+    let at = list.find_index(|h| h.id == id && h.due(day)) ?? fail .NotFound
+    list.remove(at) catch { std.NotFound => fail .NotFound }
+}
+
+pub fn toggle_habit(id: i64, at: Moment) needs { sql.Db } fails { sql.Error } {
+    let h = due_habit(id, at.date)?
+    let _ = sql.exec("""
+        UPDATE habit_period_status SET completed_count=?1, completed=?1>0, completed_at=CASE WHEN ?1>0 THEN ?2 END
+        WHERE habit_id=?3 AND frequency=?4 AND period_start=?5
+    """, [sql.int(if h.done() { 0 } else { h.target }), sql.text(iso(at.ms)), sql.int(id), sql.text(h.frequency.name()),
+        sql.text(period(h.frequency, at.date).start.key())])?
+}
+
+/// Weekly and monthly habits count up past their target and down to zero.
+pub fn change_progress(id: i64, delta: i64, at: Moment) needs { sql.Db } fails { sql.Error } {
+    let h = due_habit(id, at.date)?
+    if h.frequency == .Daily { fail .Usage }
+    let _ = sql.exec("""
+        UPDATE habit_period_status SET completed_count=?1, completed=?1>=?2,
+          completed_at=CASE WHEN ?1>=?2 THEN coalesce(completed_at,?3) END
+        WHERE habit_id=?4 AND frequency=?5 AND period_start=?6
+    """, [sql.int(std.num.max(0i64, h.count + delta)), sql.int(h.target), sql.text(iso(at.ms)), sql.int(id),
+        sql.text(h.frequency.name()), sql.text(period(h.frequency, at.date).start.key())])?
+}
+
+/// A pause starts on the paused day, so today's progress goes with it.
+pub fn pause(id: i64, at: Moment) needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("""
+        INSERT INTO habit_pause_periods(habit_id,paused_at) SELECT id,? FROM habits WHERE id=?
+        AND NOT EXISTS(SELECT 1 FROM habit_pause_periods WHERE habit_id=habits.id AND resumed_at IS NULL)
+    """, [sql.text(iso(at.ms)), sql.int(id)])?
+    clear_active_periods(id, at.date)?
+}
+
+pub fn resume(id: i64, at: Moment) needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("UPDATE habit_pause_periods SET resumed_at=? WHERE habit_id=? AND resumed_at IS NULL",
+        [sql.text(iso(at.ms)), sql.int(id)])?
+    materialize(at.date, routines(at.date)?)?
+}
+
+pub fn archive(id: i64) needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("UPDATE habits SET is_archived=1 WHERE id=?", [sql.int(id)])?
+}
+
+/// The restored habit's own streak still has to catch up to yesterday.
+pub fn unarchive(id: i64, today: Date) needs { sql.Db } fails { sql.Error } {
+    let ids: Vec<i64> = [h.id for h in routines(today)? if h.id != id]
+    ids.push(id)
+    let _ = sql.exec("UPDATE habits SET is_archived=0 WHERE id=?", [sql.int(id)])?
+    reorder(ids)?
+    sync_days(today)?
+}
+
+pub fn reorder(ids: [i64]) needs { sql.Db } fails { sql.Error } {
+    if ids.len() != sql.scalar<u64>("SELECT count(*) FROM habits WHERE is_archived=0", [])? { fail .Usage }
+    for i in 0..ids.len() {
+        let changes = sql.exec("UPDATE habits SET sort_order=? WHERE id=? AND is_archived=0",
+            [sql.int(i.to_i64()), sql.int(ids[i])])?
+        if changes != 1 { fail .NotFound }
+    }
+}
+
+/// How often a habit is due, as in "Daily", "Mon Wed Fri" or "3x / week".
+pub fn cadence_text(f: Frequency, days: Weekdays, target: i64) -> str {
+    match f {
+        .Weekly => return "${target}x / week"
+        .Monthly => return "${target}x / month"
+        .Daily => {}
+    }
+    match days.mask { 127 => return "Daily", 62 => return "Weekdays", 65 => return "Weekends", _ => {} }
+    let names = ""
+    for i in 0..7 { if days.has(i) { names = if names.is_empty() { weekday_name(i) } else { "$names ${weekday_name(i)}" } } }
+    names
+}
+
+/// The ids of all habits after one moves within its own frequency.
+pub fn moved(habits: [Routine], id: i64, by: i64) -> Vec<i64> {
+    let others: Vec<i64> = [h.id for h in habits if h.id != id]
+    let .Some(from) = habits.find_index(|h| h.id == id) else { return others }
+    let places: Vec<u64> = [i for i in 0..habits.len() if habits[i].frequency == habits[from].frequency]
+    let at = places.find_index(|i| i == from) ?? 0
+    let to = std.num.clamp(at.to_i64() + by, 0i64, places.len().to_i64() - 1).to_u64()
+    let ids: Vec<i64> = []
+    for i in 0..habits.len() {
+        if i == places[to] { ids.push(id) }
+        if i < others.len() { ids.push(others[i]) }
+    }
+    ids
+}
+
+/// The ids of all habits with those of one category together, in the order of the rings.
+pub fn sorted_by_category(habits: [Routine]) -> Vec<i64> {
+    let ids: Vec<i64> = []
+    for c in ring_order() { for h in habits { if h.category == c { ids.push(h.id) } } }
+    ids
+}

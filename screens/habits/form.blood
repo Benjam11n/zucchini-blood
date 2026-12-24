@@ -1,0 +1,96 @@
+namespace zucchini
+
+/// The message for a changed form: of the new habit, or of the habit `id`.
+fn changed(id: Option<i64>, move form: HabitDraft) -> Msg {
+    match id { .Some(habit) => .Do(.EditHabit(habit, move form)), .None => .Draft(move form) }
+}
+
+/// The category, frequency and goal of a habit.
+fn habit_options(mut v: ui.View<Msg>, id: Option<i64>, form: HabitDraft, w: f32, s: Settings, p: Palette) {
+    let half = (w - 12.0) / 2.0
+    v.col("options", ui.Box { gap: 12.0 }) { mut v =>
+        v.row("first", ui.Box { gap: 12.0 }) { mut v =>
+            v.col("category", ui.Box { gap: 8.0 }) { mut v =>
+                line(mut v, "title", "Category", SMALL.cut(.Medium), p.muted_text)
+                let items: Vec<Chip<Msg>> = [Chip {
+                    label: s.style(c).label
+                    icon: .Some(s.style(c).icon)
+                    on: c == form.category
+                    color: s.style(c).color
+                    msg: changed(id, HabitDraft { category: c, ..form.clone() })
+                } for c in categories()]
+                chips(mut v, "chips", items, half, p)
+            }
+            v.col("frequency", ui.Box { gap: 8.0 }) { mut v =>
+                line(mut v, "title", "Frequency", SMALL.cut(.Medium), p.muted_text)
+                let items: Vec<Chip<Msg>> = [Chip {
+                    label: f.label()
+                    on: f == form.frequency
+                    color: p.primary
+                    text: .Some(p.primary_text)
+                    msg: changed(id, form.clone().at_frequency(f))
+                } for f in frequencies()]
+                chips(mut v, "chips", items, half, p)
+            }
+        }
+        v.col("goal", ui.Box { gap: 8.0, w: .Fixed { pt: half } }) { mut v =>
+            if form.frequency == .Daily {
+                line(mut v, "title", "Applies on", SMALL.cut(.Medium), p.muted_text)
+                let items: Vec<Chip<Msg>> = [Chip {
+                    label: weekday_name(i)
+                    on: form.weekdays.has(i)
+                    color: p.primary
+                    text: .Some(p.primary_text)
+                    msg: changed(id, HabitDraft { weekdays: form.weekdays.toggle(i), ..form.clone() })
+                } for i in 0..7]
+                chips(mut v, "chips", items, half, p)
+            } else {
+                line(mut v, "title", "Goal", SMALL.cut(.Medium), p.muted_text)
+                target_stepper(mut v, id, form, p)
+            }
+        }
+    }
+}
+
+fn target_stepper(mut v: ui.View<Msg>, id: Option<i64>, form: HabitDraft, p: Palette) {
+    let n = form.target
+    let look = Look { variant: .Outline, size: .Small, glyph: .Some(14.0) }
+    v.row("steps", ui.Box { gap: 6.0, align: .Center }) { mut v =>
+        let less = Look { icon: .Some(.Minus), disabled: n <= 1, ..look }
+        icon_button(mut v, "less", "Decrease target count", less, p, changed(id, HabitDraft { target: n - 1, ..form.clone() }))
+        line_in(mut v, "count", "$n", .Fixed { pt: 32.0 }, BODY.cut(.BoldMetric), p.text, .Center)
+        let more = Look { icon: .Some(.Plus), disabled: n >= form.frequency.limit(), ..look }
+        icon_button(mut v, "more", "Increase target count", more, p, changed(id, HabitDraft { target: n + 1, ..form.clone() }))
+    }
+}
+
+/// A box with an outline, for parts of the habit manager.
+fn manager_box(mut v: ui.View<Msg>, fill: u32, pad: f32, p: Palette) -> ui.StyleId {
+    v.style(ui.Style {
+        bg: .Some(ink(fill))
+        border: .Some(ink(p.mix(p.border, 0.7)))
+        border_w: 1.0
+        radius: 20.0
+        pad: ui.Insets.all(pad + 1.0)
+    })
+}
+
+fn new_habit_form(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    let form = app.editor.draft
+    let style = manager_box(mut v, p.card, 16.0, p)
+    let p = p.in_card()
+    v.col("new", ui.Box { style, gap: 12.0 }) { mut v =>
+        line(mut v, "label", "Name", SMALL.cut(.Medium), p.muted_text)
+        v.row("name", ui.Box { gap: 12.0 }) { mut v =>
+            let shape = input_box(mut v, form.name, .Fill, p, false, 40.0)
+            v.field("box", "Eat zucchini...", form.name, shape) { move name => .Draft(HabitDraft { name, ..form.clone() }) }
+            v.on_key(.Enter, ui.Mods {}, .AddHabit)
+            let look = Look { icon: .Some(.Plus), disabled: !valid_name(form.name, HABIT_NAME), h: .Some(40.0), pad: .Some(17.0) }
+            button(mut v, "add", "Add habit", look, p, .AddHabit)
+        }
+        habit_options(mut v, .None, form, w - 34.0, app.settings, p)
+        if app.editor.added is .Some((name, _)) {
+            line(mut v, "added", "Added \"$name\".", SMALL.cut(.Medium), p.primary)
+        }
+    }
+}

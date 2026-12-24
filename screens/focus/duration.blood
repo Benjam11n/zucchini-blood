@@ -1,0 +1,34 @@
+namespace zucchini
+
+/// Minutes and seconds in two boxes.
+fn duration_input(
+    app: App,
+    mut v: ui.View<Msg>,
+    key: str,
+    which: Length,
+    t: Type,
+    w: f32,
+    gap: f32,
+    bare: bool,
+    p: Palette,
+) {
+    let style = if bare {
+        ui.Style { bg: .Some(ink(p.surface)), pad: field_pad(t, 0.0, t.line), text_align: .Some(.Center), caret_ink: .Some(ink(p.text)), ..t.style(p.text) }
+    } else {
+        ui.Style { pad: field_pad(t, 0.0, 32.0), text_align: .Some(.Center), ..p.input_style(t) }
+    }
+    let spec = ui.FieldSpec { w: .Fixed { pt: w }, h: .Fixed { pt: if bare { t.line } else { 32.0 } }, style: v.style(style) }
+    v.row(key, ui.Box { w: if bare { .Fill } else { .Hug }, gap, justify: .Center, align: .Center }) { mut v =>
+        v.field("minutes", "00", app.text(.Minutes(which)), spec) { move text =>
+            .Type(Typing { place: .Minutes(which), text: digits(text, 2) })
+        }
+        v.on_key(.Enter, ui.Mods {}, .Settle)
+        v.describe(0, "${which.label()} minutes")
+        line(mut v, "colon", ":", t, p.text)
+        v.field("seconds", "00", app.text(.Seconds(which)), spec) { move text =>
+            .Type(Typing { place: .Seconds(which), text: digits(text, 2) })
+        }
+        v.on_key(.Enter, ui.Mods {}, .Settle)
+        v.describe(0, "${which.label()} seconds")
+    }
+}

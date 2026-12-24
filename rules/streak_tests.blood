@@ -1,0 +1,28 @@
+namespace zucchini
+
+test "weekly and monthly awards stack, including day 210" {
+    let s = Streak {}
+    for n in 1..=210 {
+        s = settle(s, .Complete).streak
+        assert s.current == n && s.best == n
+        assert s.freezes == n / 7 + n / 30
+    }
+}
+
+test "only a closed miss on an active streak can spend a freeze" {
+    let s = Streak { current: 7, best: 11, freezes: 1 }
+    assert preview(s, false) == s
+    assert preview(s, true) == Streak { current: 8, best: 11, freezes: 1 }
+    let first = settle(s, .Missed)
+    assert first.spent_freeze
+    assert first.streak == Streak { current: 7, best: 11 }
+    assert settle(first.streak, .Missed).streak == Streak { best: 11 }
+    assert settle(Streak { best: 4, freezes: 1 }, .Missed).streak == Streak { best: 4 }
+}
+
+test "excused days leave streaks and balances untouched" {
+    let s = Streak { current: 2, best: 8, freezes: 2 }
+    for day in [Day.Rest, Day.Sick, Day.Rescheduled] {
+        assert settle(s, day).streak == s
+    }
+}

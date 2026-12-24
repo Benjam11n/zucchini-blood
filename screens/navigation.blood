@@ -1,0 +1,66 @@
+namespace zucchini
+
+fn side_nav(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    let p = p.in_card()
+    let line_color = p.mix(p.border, 0.7)
+    v.row("nav", ui.Box { w: .Fixed { pt: w }, h: .Fill, style: v.style(ui.Style { bg: .Some(ink(p.card)) }) }) { mut v =>
+        v.col("items", ui.Box { h: .Fill, align: .Center, gap: 24.0, pad: ui.Insets.xy(0.0, 24.0) }) { mut v =>
+            v.col("brand", ui.Box { gap: 4.0, align: .Center }) { mut v =>
+                draw_picture(mut v, "logo", .Logo, 48.0, 4.0, app.art)
+                line(mut v, "name", "Zucchini", BODY.cut(.BoldTight), p.foreground)
+            }
+            v.col("pages", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                for page in pages() {
+                    let side: ui.Sizing = .Fixed { pt: 56.0 }
+                    let here = page == app.page
+                    let color = if here { p.primary_text } else { p.muted_text }
+                    let style = v.style(ui.Style {
+                        bg: if here { .Some(ink(p.primary)) } else { .None }
+                        border: .Some(ink(if here { p.primary } else { line_color }))
+                        border_w: 1.0
+                        radius: 16.0
+                    })
+                    v.stack(page.label(), ui.Box { w: side, h: side }) { mut v =>
+                        v.on_click(.Open(page))
+                        v.describe(if here { ui.SELECTED } else { 0 }, page.label())
+                        if here { drop_shadow(mut v, 56.0, 56.0, 16.0, p) }
+                        v.row("button", ui.Box { style, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                            glyph(mut v, "icon", page.icon(), 20.0, color)
+                        }
+                    }
+                }
+            }
+            push_apart(mut v, "space")
+            let round = v.style(ui.Style { border: .Some(ink(line_color)), border_w: 1.0, radius: 20.0, hover_bg: .Some(ink(p.mix(p.input, 0.5))) })
+            let side: ui.Sizing = .Fixed { pt: 40.0 }
+            v.row("help", ui.Box { style: round, w: side, h: side, align: .Center, justify: .Center }) { mut v =>
+                v.on_click(.Show(.Features(0)))
+                v.describe(0, "Open feature highlights")
+                glyph(mut v, "icon", .CircleHelp, 20.0, p.muted_text)
+            }
+        }
+        fill(mut v, "edge", .Fixed { pt: 1.0 }, .Fill, 0.0, over(p.background, p.border, 0.7))
+    }
+}
+
+/// Navigation across the top, for windows without room for it at the side.
+fn top_nav(app: App, mut v: ui.View<Msg>, labels: bool, p: Palette) {
+    let style = v.style(ui.Style { bg: .Some(ink(p.card)), pad: ui.Insets.all(16.0) })
+    let p = p.in_card()
+    v.row("top-nav", ui.Box { style }) { mut v =>
+        let bar = v.style(ui.Style { bg: .Some(ink(p.mix(p.muted, 0.8))), radius: 20.0, pad: ui.Insets.all(4.0) })
+        v.row("pages", ui.Box { style: bar, gap: 4.0 }) { mut v =>
+            for page in pages() {
+                let here = page == app.page
+                let color = if here { p.primary_text } else { p.muted_text }
+                let style = v.style(ui.Style { bg: if here { .Some(ink(p.primary)) } else { .None }, radius: 16.0 })
+                v.row(page.label(), ui.Box { style, h: .Fixed { pt: 36.0 }, gap: 8.0, align: .Center, justify: .Center }) { mut v =>
+                    v.on_click(.Open(page))
+                    v.describe(if here { ui.SELECTED } else { 0 }, page.label())
+                    glyph(mut v, "icon", page.icon(), 16.0, color)
+                    if labels { line(mut v, "label", page.label(), BODY.cut(.Medium), color) }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,8 @@
+namespace zucchini
+
+test "CSV cells are quoted and cannot start a formula" {
+    assert csv_text("=1+1") == "'=1+1"
+    assert csv_text("a,\"b\"") == "\"a,\"\"b\"\"\""
+    assert csv_text("") == "" && csv_text("é") == "é"
+    assert csv_cell(sql.int(-4)) == "-4"
+}

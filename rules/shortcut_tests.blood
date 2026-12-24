@@ -1,0 +1,11 @@
+namespace zucchini
+
+test "accelerators accept one key with modifiers, in any order" {
+    let toggle = Shortcut { command: true, shift: true }
+    assert parse_shortcut("shift + Cmd+space") == .Some(toggle)
+    assert parse_shortcut("Control+F12") == .Some(Shortcut { control: true, key: .Function(12) })
+    assert parse_shortcut("Control+F25").is_none()
+    assert parse_shortcut("A").is_none()
+    assert parse_shortcut("Command+A+B").is_none()
+    assert Settings { reset_shortcut: "Shift+Command+Space" }.problems().len() == 2
+}

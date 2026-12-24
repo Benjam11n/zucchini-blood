@@ -1,0 +1,55 @@
+namespace zucchini
+
+/// The border, fill and text of a badge.
+@derive(Copy)
+pub struct Tint { border: u32, fill: u32, text: u32 }
+
+fn Palette.tint(p: Palette, light: u32, light_text: u32, dark: u32, dark_text: u32) -> Tint {
+    if p.dark {
+        Tint { border: p.mix(dark, 0.45), fill: p.mix(dark, 0.14), text: dark_text }
+    } else {
+        Tint { border: p.mix(light, 0.35), fill: p.mix(light, 0.08), text: light_text }
+    }
+}
+
+pub fn Verdict.tint(verdict: Verdict, p: Palette) -> Tint {
+    match verdict {
+        .Complete => p.tint(p.primary, p.primary, p.primary, p.primary)
+        .Freeze | .Excused(.Rest) => p.tint(0x00A6F4, 0x0069A8, SKY, 0x74D4FF)
+        .InProgress => p.tint(0xFF6900, 0xF54900, 0xFF6900, 0xFF8904)
+        .Excused(.Moved) => p.tint(0x00BC7D, 0x007A55, 0x00D492, 0x5EE9B5)
+        .Excused(.Sick) => p.tint(0xFE9A00, 0xBB4D00, AMBER, 0xFFD230)
+        .Missed => Tint {
+            border: p.mix(p.border, if p.dark { 0.8 } else { 0.7 })
+            fill: p.mix(p.muted, if p.dark { 0.7 } else { 0.55 })
+            text: p.foreground
+        }
+        .Empty => Tint { border: p.mix(p.border, 0.6), fill: p.surface, text: p.mix(p.muted_text, if p.dark { 0.6 } else { 0.7 }) }
+    }
+}
+
+pub fn Verdict.label(verdict: Verdict) -> str {
+    match verdict {
+        .Complete => "Completed"
+        .Freeze => "Freeze"
+        .Missed => "Missed"
+        .InProgress => "In Progress"
+        .Excused(.Rest) => "Rest day"
+        .Excused(.Sick) => "Sick day"
+        .Excused(.Moved) => "Moved"
+        .Empty => "No data"
+    }
+}
+
+pub fn verdict_badge<M>(mut v: ui.View<M>, key: str, verdict: Verdict, p: Palette) {
+    let t = verdict.tint(p)
+    pill(mut v, key, verdict.label(), SMALL.cut(.Medium), 20.0, 9.0, .Some(t.fill), .Some(t.border), t.text)
+}
+
+/// The badge under a day in the row of past days.
+pub fn small_verdict_badge<M>(mut v: ui.View<M>, key: str, verdict: Verdict, selected: bool, alpha: f32, p: Palette) {
+    let t = verdict.tint(p)
+    let border = if selected { p.mix(p.primary, 0.45) } else { t.border }
+    let (fill, border, text) = (p.mix(t.fill, alpha), p.mix(border, alpha), p.mix(t.text, alpha))
+    pill(mut v, key, verdict.label(), STRIP_BADGE, 20.0, 7.0, .Some(fill), .Some(border), text)
+}

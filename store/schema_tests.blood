@@ -1,0 +1,17 @@
+namespace zucchini
+
+test "all released migrations, repeat startup and future-version protection" {
+    provide { std.sys.SystemFs, SQLite, Database(":memory:", .Edit) } {
+        migrate("migrations")?
+        migrate("migrations")?
+        assert sql.scalar<i64>("SELECT count(*) FROM __drizzle_migrations", [])? == 23
+        assert sql.scalar<i64>("SELECT available_freezes FROM streak_state", [])? == 1
+        for table in tables() {
+            assert sql.scalar<i64>("SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?", [sql.text(table)])? == 1
+        }
+        sql.exec_script("INSERT INTO __drizzle_migrations VALUES(88,'future',2000000000000)")?
+        let refused = try migrate("migrations")
+        assert refused is .Err(.MigrationMismatch { .. })
+        assert sql.scalar<str>("PRAGMA integrity_check", [])? == "ok"
+    }
+}

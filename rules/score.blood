@@ -1,0 +1,45 @@
+namespace zucchini
+
+@derive(Copy, Eq)
+pub struct Score {
+    done: u64 = 0
+    total: u64 = 0
+}
+
+pub fn Score.complete(p: Score) -> bool { p.total > 0 && p.done == p.total }
+/// Rounds the way the Electron app does: 23 of 40 is 57, because 57.5 falls just short in binary.
+pub fn Score.percent(p: Score) -> u64 {
+    if p.total == 0 { 0 } else { (p.done.to_f64() / p.total.to_f64() * 100.0 + 0.5).to_u64() }
+}
+pub fn Score.add(mut p: Score, done: bool) {
+    p.total += 1
+    if done { p.done += 1 }
+}
+
+@derive(Copy, Eq)
+pub struct Rings { scores: [Score; 3] = [Score {}; 3] }
+
+pub fn Rings.total(r: Rings) -> Score {
+    let score = Score {}
+    for s in r.scores { score.done += s.done; score.total += s.total }
+    score
+}
+
+pub fn daily_scores(habits: [Routine], d: Date) -> Rings {
+    let rings = Rings {}
+    for h in habits {
+        if h.frequency == .Daily && h.due(d) { rings.scores[h.category.index()].add(h.done()) }
+    }
+    rings
+}
+
+/// How far today's habits got with the last change.
+@derive(Copy, Eq)
+pub enum Milestone { Half, All }
+
+pub fn milestone(before: u64, now: Score) -> Option<Milestone> {
+    if before >= now.done { return .None }
+    if now.total > 0 && now.done == now.total { return .Some(.All) }
+    let half = (now.total + 1) / 2
+    if now.total > 1 && before < half && now.done >= half { .Some(.Half) } else { .None }
+}

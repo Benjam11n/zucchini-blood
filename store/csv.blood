@@ -1,0 +1,32 @@
+namespace zucchini
+
+pub fn csv_name(day: Date) -> str { "zucchini-csv-export-${day.key().replace("-", "")}" }
+
+/// A leading quote keeps spreadsheets from running text as a formula.
+fn csv_text(s: str) -> str {
+    let risky = s.len() > 0 && "=+-@\t\r".contains(s[0..s.floor_char_boundary(1)]) && s.byte(0) < 128
+    let text = if risky { "'$s" } else { s.clone() }
+    if !(text.contains(",") || text.contains("\"") || text.contains("\n") || text.contains("\r")) { return text }
+    "\"${text.replace("\"", "\"\"")}\""
+}
+
+fn csv_cell(v: sql.Val) -> str {
+    match v {
+        .Text(s) => csv_text(s)
+        .Int(n) => "$n"
+        _ => ""
+    }
+}
+
+/// One file for each table.
+pub fn export_csv(folder: str) needs { sql.Db, std.sys.Fs } fails { sql.Error, std.sys.IoError } {
+    std.sys.Fs.make_dir_all(folder)?
+    for table in tables() {
+        let out = sql.Db.run(.Auto, .Query, "SELECT * FROM $table", [], 0)?
+        let .Rows { rows } = out else { fail .Usage }
+        let lines: Vec<str> = [std.text.join([csv_text(c) for c in rows.columns], ",")]
+        for r in rows.items { lines.push(std.text.join([csv_cell(v) for v in r.vals], ",")) }
+        lines.push("")
+        std.sys.write_text("$folder/$table.csv", std.text.join(lines, "\n"))?
+    }
+}

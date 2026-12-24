@@ -1,0 +1,228 @@
+namespace zucchini
+
+@derive(Copy, Eq)
+pub enum Rest { Short, Long }
+
+fn Rest.name(r: Rest) -> str { match r { .Short => "short", .Long => "long" } }
+
+@derive(Copy, Eq)
+pub enum Countdown { Running { ends: i64 }, Paused { left: i64 } }
+
+fn Countdown.left(c: Countdown, now: i64) -> i64 {
+    match c {
+        .Running { ends } => std.num.max(0i64, ends - now)
+        .Paused { left } => left
+    }
+}
+
+fn Countdown.flip(c: Countdown, now: i64) -> Countdown {
+    match c {
+        .Running { .. } => .Paused { left: c.left(now) }
+        .Paused { left } => .Running { ends: now + left }
+    }
+}
+
+/// `set` ties every block and break of one Pomodoro run together.
+@derive(Eq)
+pub enum Stage {
+    Idle
+    Focus { set: str, started: i64, clock: Countdown }
+    Break { set: str, kind: Rest, clock: Countdown }
+}
+
+/// A long break that ran out, so its run can still show it once the timer is idle.
+@derive(Eq)
+pub struct Finished { set: str, at: i64 }
+
+@derive(Eq)
+pub struct Timer {
+    stage: Stage = .Idle
+    cycles: i64 = 0
+    /// Milliseconds in the current focus block. Changing the settings only affects the next one.
+    length: i64 = 2_700_000
+    finished: Option<Finished> = .None
+}
+
+pub struct Notice { title: str, body: str }
+
+/// What follows once the running stage is over.
+pub struct Turn {
+    timer: Timer
+    session: Option<Session> = .None
+    notice: Notice
+}
+
+pub fn Timer.idle(plan: Plan) -> Timer { Timer { length: plan.focus * 1000 } }
+
+fn Timer.clock(t: Timer) -> Option<Countdown> {
+    match t.stage {
+        .Idle => .None
+        .Focus { clock, .. } | .Break { clock, .. } => .Some(clock)
+    }
+}
+
+pub fn Timer.running(t: Timer) -> bool { t.clock() is .Some(.Running { .. }) }
+pub fn Timer.focusing(t: Timer) -> bool { t.stage is .Focus { .. } }
+
+pub fn Timer.left(t: Timer, now: i64) -> i64 {
+    if t.clock() is .Some(c) { c.left(now) } else { t.length }
+}
+
+fn Timer.focus(t: Timer, set: str, plan: Plan, now: i64) -> Timer {
+    let length = plan.focus * 1000
+    Timer {
+        stage: .Focus { set: set.clone(), started: now, clock: .Running { ends: now + length } }
+        cycles: t.cycles
+        length
+    }
+}
+
+/// Starts, pauses or resumes. `set` names the run if this starts a new one.
+pub fn Timer.toggle(t: Timer, plan: Plan, set: str, now: i64) -> Timer {
+    match t.stage {
+        .Idle => t.focus(set, plan, now)
+        .Focus { set, started, clock } => Timer { stage: .Focus { set: set.clone(), started, clock: clock.flip(now) }, ..t.clone() }
+        .Break { set, kind, clock } => Timer { stage: .Break { set: set.clone(), kind, clock: clock.flip(now) }, ..t.clone() }
+    }
+}
+
+/// A long break ends the set. A short one leads into the next focus block.
+pub fn Timer.skip_break(t: Timer, plan: Plan, now: i64) -> Timer {
+    match t.stage {
+        .Break { kind: .Short, set, .. } => t.focus(set, plan, now)
+        .Break { kind: .Long, .. } => Timer.idle(plan)
+        _ => t.clone()
+    }
+}
+
+/// The focus time to record when the timer is reset before it runs out.
+pub fn Timer.partial(t: Timer, now: i64) -> Option<Session> {
+    let .Focus { set, started, .. } = t.stage else { return .None }
+    let seconds = (t.length - t.left(now)) / 1000
+    if seconds < 1 { return .None }
+    .Some(Session { set: set.clone(), kind: .Partial, started: Stamp { ms: started }, ended: Stamp { ms: now }, seconds })
+}
+
+pub fn Timer.advance(t: Timer, plan: Plan, now: i64) -> Option<Turn> {
+    match t.stage {
+        .Focus { set, started, clock: .Running { ends } } if ends <= now => {
+            let cycles = t.cycles + 1
+            let kind: Rest = if cycles >= plan.cycles { .Long } else { .Short }
+            let (seconds, notice) = match kind {
+                .Long => (plan.long_rest, Notice { title: "Focus set complete", body: "Time for a long break." })
+                .Short => (plan.short_rest, Notice { title: "Focus complete", body: "Time for a short break." })
+            }
+            .Some(Turn {
+                timer: Timer {
+                    stage: .Break { set: set.clone(), kind, clock: .Running { ends: now + seconds * 1000 } }
+                    cycles
+                    length: t.length
+                }
+                session: .Some(Session {
+                    set: set.clone(), kind: .Completed, started: Stamp { ms: started }, ended: Stamp { ms: ends }
+                    seconds: t.length / 1000
+                })
+                notice: move notice
+            })
+        }
+        .Break { set, kind, clock: .Running { ends } } if ends <= now => {
+            let timer = t.skip_break(plan, now)
+            if kind == .Short {
+                return .Some(Turn { timer: move timer, notice: Notice { title: "Break complete", body: "Back to focused work." } })
+            }
+            timer.finished = .Some(Finished { set: set.clone(), at: now })
+            .Some(Turn { timer: move timer, notice: Notice { title: "Long break complete", body: "Pomodoro set finished." } })
+        }
+        _ => .None
+    }
+}
+
+/// "44:59", rounded up so a countdown shows 00:00 only when it is over.
+pub fn countdown(ms: i64) -> str {
+    let seconds = (ms + 999) / 1000
+    "${two(seconds / 60)}:${two(seconds % 60)}"
+}
+
+@derive(sql.Row)
+struct StoredTimer {
+    pub phase: str
+    pub status: str
+    pub cycles: i64
+    pub length: i64
+    pub remaining: i64
+    pub ends: Option<Stamp>
+    pub started: Option<Stamp>
+    pub rest: Option<str>
+    pub set: Option<str>
+    pub finished_set: Option<str>
+    pub finished_at: Option<Stamp>
+}
+
+fn StoredTimer.decode(row: StoredTimer) -> Option<Timer> {
+    let t = Timer { cycles: row.cycles, length: row.length }
+    if row.finished_set is .Some(set) && row.finished_at is .Some(at) {
+        t.finished = .Some(Finished { set: set.clone(), at: at.ms })
+    }
+    if row.status == "idle" { return .Some(move t) }
+    let clock = match row.ends {
+        .Some(ends) if row.status == "running" => Countdown.Running { ends: ends.ms }
+        _ if row.status == "paused" => Countdown.Paused { left: row.remaining }
+        _ => return .None
+    }
+    let .Some(set) = row.set.clone() else { return .None }
+    if row.phase == "break" {
+        t.stage = .Break { set: move set, kind: if row.rest.clone().unwrap_or("") == "long" { .Long } else { .Short }, clock }
+    } else {
+        let .Some(started) = row.started else { return .None }
+        t.stage = .Focus { set: move set, started: started.ms, clock }
+    }
+    .Some(move t)
+}
+
+/// An idle timer follows the settings; a timer that was running when the app quit resumes.
+pub fn load_timer(plan: Plan) -> Timer needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<StoredTimer>("""
+        SELECT phase, status, completed_focus_cycles AS cycles, focus_duration_ms AS length, remaining_ms AS remaining,
+          ends_at AS ends, started_at AS started, break_variant AS rest, timer_session_id AS "set",
+          last_completed_break_timer_session_id AS finished_set, last_completed_break_completed_at AS finished_at
+        FROM focus_timer_state WHERE id=1
+    """, [])?
+    if rows.is_empty() { return Timer.idle(plan) }
+    let t = rows[0].decode().unwrap_or(Timer.idle(plan))
+    if t.stage is .Idle { t.length = plan.focus * 1000 }
+    t
+}
+
+pub fn save_timer(t: Timer, now: i64) needs { sql.Db } fails { sql.Error } {
+    let ends = sql.Val.Null
+    let started = sql.Val.Null
+    let rest = sql.Val.Null
+    let set = sql.Val.Null
+    let cycle = sql.Val.Null
+    match t.stage {
+        .Idle => ()
+        .Focus { set: id, started: at, .. } => {
+            started = sql.text(iso(at))
+            cycle = sql.text("$id:${t.cycles}")
+            set = sql.text(id)
+        }
+        .Break { set: id, kind, .. } => {
+            rest = sql.text(kind.name())
+            set = sql.text(id)
+        }
+    }
+    if t.clock() is .Some(.Running { ends: at }) { ends = sql.text(iso(at)) }
+    let (done_set, done_at, done_kind) = match t.finished {
+        .Some(f) => (sql.text(f.set), sql.text(iso(f.at)), sql.text("long"))
+        .None => (sql.Val.Null, sql.Val.Null, sql.Val.Null)
+    }
+    let _ = sql.exec("""
+        INSERT OR REPLACE INTO focus_timer_state(id, phase, status, completed_focus_cycles, focus_duration_ms, remaining_ms,
+          last_updated_at, ends_at, started_at, break_variant, timer_session_id, cycle_id,
+          last_completed_break_timer_session_id, last_completed_break_completed_at, last_completed_break_variant)
+        VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    """, [sql.text(if t.stage is .Break { .. } { "break" } else { "focus" }),
+        sql.text(if t.stage is .Idle { "idle" } else if t.running() { "running" } else { "paused" }),
+        sql.int(t.cycles), sql.int(t.length), sql.int(t.left(now)), sql.text(iso(now)), move ends, move started,
+        move rest, move set, move cycle, move done_set, move done_at, move done_kind])?
+}

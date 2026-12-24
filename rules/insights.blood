@@ -1,0 +1,201 @@
+namespace zucchini
+
+pub fn insight_ranges() -> [i64; 5] { [7, 30, 90, 180, 365] }
+
+/// One number for the period, how it moved, and its path through the period.
+pub struct Metric { value: i64, change: i64, trend: Vec<i64> }
+
+pub struct Momentum { score: i64, trend: Vec<i64> }
+
+pub fn Momentum.label(m: Momentum) -> str {
+    if m.score >= 80 { "Strong momentum" } else if m.score < 50 { "Needs attention" } else { "Building momentum" }
+}
+
+@derive(Copy)
+pub struct WeekBar { start: Date, full: u64, partial: u64, missed: u64 }
+
+pub fn WeekBar.total(w: WeekBar) -> u64 { w.full + w.partial + w.missed }
+
+pub struct Leader { name: str, category: Category, score: Score, trend: Vec<i64> }
+
+pub struct Hint { good: bool, title: str, body: str }
+
+/// Completions by time of day, then by weekday from Monday.
+@derive(Copy)
+pub struct Rhythm { counts: [[u64; 7]; 4] = [[0u64; 7]; 4] }
+
+pub fn Rhythm.most(r: Rhythm) -> u64 {
+    let most: u64 = 0
+    for row in r.counts { for n in row { most = std.num.max(most, n) } }
+    most
+}
+
+pub struct Insights {
+    range: i64
+    empty: bool
+    momentum: Momentum
+    completed: Metric
+    focus: Metric
+    perfect: Metric
+    saved: Metric
+    weeks: Vec<WeekBar>
+    rhythm: Rhythm
+    leaders: Vec<Leader>
+    hints: Vec<Hint>
+}
+
+fn split(span: Period, parts: i64) -> Vec<Period> {
+    let days = span.end.days - span.start.days + 1
+    let size = (days + parts - 1) / parts
+    let out: Vec<Period> = []
+    for at in 0..(days + size - 1) / size {
+        let start = span.start.plus(at * size)
+        out.push(Period { start, end: Date { days: std.num.min(start.days + size - 1, span.end.days) } })
+    }
+    out
+}
+
+/// Parts without anything to do are skipped so they do not read as a drop.
+fn rate_trend(marks: [Mark], parts: [Period]) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for p in parts {
+        let s = score_in(marks, p)
+        if s.total > 0 { out.push(s.percent().to_i64()) }
+    }
+    out
+}
+
+fn metric(now: Period, before: Period, parts: [Period], value: |Period| -> i64) -> Metric {
+    let current = value(now)
+    let trend: Vec<i64> = []
+    for p in parts { trend.push(value(p)) }
+    Metric { value: current, change: current - value(before), trend: move trend }
+}
+
+fn week_bars(marks: [Mark], span: Period) -> Vec<WeekBar> {
+    let bars: Vec<WeekBar> = []
+    let start = span.start.monday()
+    while start.days <= span.end.days {
+        let week = Period { start, end: start.plus(6) }
+        let bar = WeekBar { start, full: 0, partial: 0, missed: 0 }
+        for m in marks {
+            if !week.has(m.end) { continue }
+            let s = m.score()
+            bar.missed += s.total - s.done
+            if s.complete() { bar.full += s.done } else { bar.partial += s.done }
+        }
+        bars.push(bar)
+        start = start.plus(7)
+    }
+    bars
+}
+
+fn leaders(marks: [Mark], span: Period) -> Vec<Leader> {
+    let parts = split(span, 8)
+    let rows: Vec<(i64, Leader)> = []
+    for group in by_habit(marks) {
+        let last = group[group.len() - 1]
+        rows.push((last.order, Leader {
+            name: last.name.clone(), category: last.category
+            score: score_in(group, span), trend: rate_trend(group, parts)
+        }))
+    }
+    rows.sort_by(|a, b| b.1.score.percent().cmp(a.1.score.percent())
+        .then(a.0.cmp(b.0)).then(lower(a.1.name).cmp(lower(b.1.name))))
+    rows.truncate(5)
+    [row.1.clone() for row in rows]
+}
+
+fn signed(n: i64) -> str { if n > 0 { "+${thousands(n)}" } else { thousands(n) } }
+
+pub fn Metric.note(m: Metric) -> str {
+    if m.change == 0 { "No change vs previous period" } else { "${signed(m.change)} vs previous period" }
+}
+
+/// Ties go to the group seen first when looking for the lowest rate, and last for the highest.
+fn hints(marks: [Mark], rate: i64, before: i64, range: i64) -> Vec<Hint> {
+    let change = rate - before
+    let out: Vec<Hint> = [Hint {
+        good: change >= 0
+        title: if change > 0 { "Consistency is improving." } else { "Consistency is slipping." }
+        body: "Completion rate is ${signed(change)}% vs previous $range days."
+    }]
+    let weekdays: Vec<(Date, Score)> = []
+    let kinds: Vec<(Category, Score)> = []
+    for m in marks {
+        let s = m.score()
+        if m.frequency == .Daily {
+            let i = weekdays.find_index(|w| w.0.weekday() == m.end.weekday()) ?? weekdays.len()
+            if i == weekdays.len() { weekdays.push((m.end, Score {})) }
+            weekdays[i].1.done += s.done
+            weekdays[i].1.total += s.total
+        }
+        let i = kinds.find_index(|k| k.0 == m.category) ?? kinds.len()
+        if i == kinds.len() { kinds.push((m.category, Score {})) }
+        kinds[i].1.done += s.done
+        kinds[i].1.total += s.total
+    }
+    weekdays.sort_by(|a, b| a.1.percent().cmp(b.1.percent()))
+    kinds.sort_by(|a, b| a.1.percent().cmp(b.1.percent()))
+    if weekdays.len() > 0 {
+        let (day, score) = weekdays[0]
+        let name = day.label("%A")
+        out.push(Hint {
+            good: false, title: "${name}s need attention."
+            body: "${name}s have the lowest completion rate at ${score.percent()}%."
+        })
+    }
+    if kinds.len() > 0 {
+        let (category, score) = kinds[kinds.len() - 1]
+        out.push(Hint {
+            good: true, title: "${category.name()} is your strongest category."
+            body: "${score.percent()}% completion across recent opportunities."
+        })
+    }
+    out
+}
+
+/// Morning from 5, afternoon from 11, evening from 17, night from 23.
+fn time_of_day(minute: i64) -> u64 {
+    if minute < 300 || minute >= 1380 { 3 } else if minute < 660 { 0 } else if minute < 1020 { 1 } else { 2 }
+}
+
+fn rhythm(moments: [Moment]) -> Rhythm {
+    let r = Rhythm {}
+    for m in moments { r.counts[time_of_day(m.minute)][(m.date.weekday() + 6) % 7] += 1 }
+    r
+}
+
+fn momentum(rate: i64, before: i64, streak: u64, move trend: Vec<i64>) -> Momentum {
+    let direction = std.num.clamp(50 + (rate - before) * 2, 0i64, 100i64)
+    let run = std.num.min(streak.to_i64() * 8, 100i64)
+    Momentum { score: (rate * 65 + direction * 20 + run * 15 + 50) / 100, trend: move trend }
+}
+
+/// The `range` days up to yesterday, compared with the same number of days before them.
+pub fn insights(today: Date, range: i64) -> Insights needs { sql.Db, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+    let now = Period { start: today.plus(-range), end: today.plus(-1) }
+    let before = Period { start: now.start.plus(-range), end: now.start.plus(-1) }
+    let all = records(Period { start: before.start, end: now.end })?
+    let kept: Vec<i64> = [h.id for h in routines(today)?]
+    all.marks.retain(|m| kept.contains(m.habit))
+    let marks: Vec<Mark> = [m.clone() for m in all.marks if now.has(m.end)]
+    let moments: Vec<Moment> = []
+    for m in marks { if m.count > 0 && m.finished is .Some(at) { moments.push(local(at.ms)?) } }
+    let parts = split(now, 6)
+    let rate = score_in(marks, now).percent().to_i64()
+    let previous = score_in(all.marks, before).percent().to_i64()
+    Insights {
+        range
+        empty: marks.is_empty() && all.count(now, |_d| true) == 0 && all.minutes(now) == 0
+        momentum: momentum(rate, previous, rolling()?.streak().current, rate_trend(marks, parts))
+        completed: metric(now, before, parts, |p| score_in(all.marks, p).done.to_i64())
+        focus: metric(now, before, parts, |p| all.minutes(p))
+        perfect: metric(now, before, parts, |p| all.count(p, |d| d.complete))
+        saved: metric(now, before, parts, |p| all.count(p, |d| d.frozen))
+        weeks: week_bars(marks, now)
+        rhythm: rhythm(moments)
+        leaders: leaders(marks, now)
+        hints: hints(marks, rate, previous, range)
+    }
+}

@@ -1,0 +1,14 @@
+namespace zucchini
+
+test "the streak and the day's progress lead to the right news" {
+    let seen = Memory { streak: .Some(4), freezes: 1 }
+    assert seen.news(Streak { current: 0, best: 4, freezes: 1 }) == .Some(.Lost)
+    assert seen.news(Streak { current: 4, best: 4, freezes: 0 }) == .Some(.Saved)
+    assert seen.news(Streak { current: 5, best: 5, freezes: 2 }).is_none()
+    assert Memory {}.news(Streak { current: 0, best: 0, freezes: 0 }).is_none()
+
+    assert milestone(1, Score { done: 2, total: 3 }) == .Some(.Half)
+    assert milestone(2, Score { done: 3, total: 3 }) == .Some(.All)
+    assert milestone(3, Score { done: 2, total: 3 }).is_none() && milestone(0, Score { done: 1, total: 4 }).is_none()
+    assert milestone(0, Score { done: 1, total: 1 }) == .Some(.All)
+}

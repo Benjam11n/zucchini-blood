@@ -1,0 +1,21 @@
+namespace zucchini
+
+test "a changed goal leaves its predecessor in past periods" {
+    provide { std.sys.SystemFs, SQLite, Database(":memory:", .Edit) } {
+        migrate("migrations")?
+        let day = date("2026-12-23")?
+        let ms = millis("2026-12-20T12:00:00Z")?
+        set_goal(.Weekly, 300, ms)?
+        set_goal(.Weekly, 300, ms)?
+        set_goal(.Monthly, 900, ms)?
+        set_goal(.Weekly, 420, ms + 2 * 86_400_000)?
+        assert [g.target for g in goals()?] == [900, 420]
+        assert [g.target for g in goals_on(date("2026-12-21")?)?] == [900, 300]
+        restore_goal(1, ms + 3 * 86_400_000)?
+        assert [g.id for g in goals()?] == [2, 1]
+        let block = Session { set: "a", kind: .Completed, started: Stamp { ms }, ended: Stamp { ms }, seconds: 18_000 }
+        record_session(block, day)?
+        assert progress_on(goals()?, day)?[1].done()
+        assert focus_minutes(1) == 1 && focus_minutes(90) == 2 && focus_minutes(0) == 0
+    }
+}

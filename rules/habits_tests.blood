@@ -1,0 +1,44 @@
+namespace zucchini
+
+test "editing keeps progress, and only a new schedule restarts the period" {
+    provide { std.sys.SystemFs, SQLite, Database(":memory:", .Edit) } {
+        migrate("migrations")?
+        let d = date("2026-12-23")?
+        let at = Moment { date: d, ms: millis("2026-12-23T10:00:00Z")?, minute: 600 }
+        create_habit(HabitDraft { name: "Read", weekdays: Weekdays {}.toggle(3) }, at)?
+        create_habit(HabitDraft { name: "Run", frequency: .Weekly, target: 2 }, at)?
+        let list = routines(d)?
+        assert !list[1].due(d) && list[1].due(d.plus(1))
+        assert list[0].name == "Run"
+        change_progress(2, 1, at)?
+        assert !routines(d)?[0].done()
+        edit_habit(2, HabitDraft { name: "Run", frequency: .Weekly, target: 1 }, at)?
+        assert routines(d)?[0].done()
+        edit_habit(2, HabitDraft { name: "Walk", frequency: .Monthly, target: 3 }, at)?
+        assert routines(d)?[0].count == 1
+        toggle_habit(2, at)?
+        assert routines(d)?[0].count == 3
+        pause(2, at)?
+        assert routines(d)?[0].paused
+        resume(2, at)?
+        assert !routines(d)?[0].paused
+        archive(2)?
+        assert routines(d)?.len() == 1
+        unarchive(2, d)?
+        assert routines(d)?[1].id == 2
+        reorder([2, 1])?
+        assert routines(d)?[0].id == 2
+    }
+}
+
+test "habits move among those of the same frequency" {
+    let habits: Vec<Routine> = []
+    for (id, f, c) in [(1i64, Frequency.Daily, Category.Nutrition), (2, .Weekly, .Fitness), (3, .Daily, .Fitness), (4, .Daily, .Nutrition)] {
+        habits.push(Routine { id, name: "h", category: c, frequency: f, weekdays: Weekdays {}, target: 1, paused: false, count: 0, settled: 0, best: 0 })
+    }
+    assert moved(habits, 1, 1) == [2, 3, 1, 4]
+    assert moved(habits, 4, -2) == [4, 1, 2, 3]
+    assert moved(habits, 4, 5) == [1, 2, 3, 4]
+    assert sorted_by_category(habits) == [2, 3, 1, 4]
+    assert cadence_text(.Daily, Weekdays { mask: 42 }, 1) == "Mon Wed Fri"
+}

@@ -1,0 +1,9 @@
+namespace zucchini
+
+test "typed lengths stay between a second and an hour" {
+    let s = Settings {}
+    assert s.typed(Typing { place: .Minutes(.Focus), text: "90" }).plan.focus == 3600
+    assert s.typed(Typing { place: .Seconds(.Focus), text: "75" }).plan.focus == 2759
+    assert s.typed(Typing { place: .Minutes(.ShortRest), text: "" }).plan.short_rest == 1
+    assert s.typed(Typing { place: .Cycles, text: "x" }) == s
+}

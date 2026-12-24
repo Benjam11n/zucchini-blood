@@ -1,0 +1,11 @@
+namespace zucchini
+
+test "a period splits into parts and scores momentum like the Electron app" {
+    let day = date("2026-12-23")?
+    let parts = split(Period { start: day.plus(-30), end: day.plus(-1) }, 8)
+    assert parts.len() == 8 && parts[7].start == parts[7].end.plus(-1)
+    assert split(Period { start: day.plus(-7), end: day.plus(-1) }, 6).len() == 4
+    assert momentum(80, 70, 5, []).score == 72
+    assert momentum(0, 100, 0, []).label() == "Needs attention"
+    assert time_of_day(299) == 3 && time_of_day(300) == 0 && time_of_day(1379) == 2
+}

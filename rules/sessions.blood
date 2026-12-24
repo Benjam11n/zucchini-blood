@@ -1,0 +1,122 @@
+namespace zucchini
+
+@derive(Copy, Eq)
+pub enum Entry { Completed, Partial }
+
+impl sql.FromVal for Entry {
+    fn from_val(v: sql.Val) -> Entry fails { sql.Error } {
+        let .Text(s) = v else { fail .Decode }
+        if s == "partial" { .Partial } else { .Completed }
+    }
+}
+
+@derive(sql.Row)
+pub struct Session {
+    pub set: str
+    pub kind: Entry
+    pub started: Stamp
+    pub ended: Stamp
+    pub seconds: i64
+}
+
+/// Recording the same block twice changes nothing. The Electron app also ignored
+/// every block after the first in a set; `started_at` tells them apart here.
+pub fn record_session(s: Session, day: Date) needs { sql.Db } fails { sql.Error } {
+    let kind = match s.kind { .Completed => "completed", .Partial => "partial" }
+    let _ = sql.exec("""
+        INSERT INTO focus_sessions(timer_session_id, entry_kind, started_at, completed_at, completed_date, duration_seconds)
+        SELECT ?1,?2,?3,?4,?5,?6 WHERE NOT EXISTS
+          (SELECT 1 FROM focus_sessions WHERE timer_session_id=?1 AND entry_kind=?2 AND started_at=?3)
+    """, [sql.text(s.set), sql.text(kind), s.started.value(), s.ended.value(), sql.text(day.key()), sql.int(s.seconds)])?
+}
+
+pub fn recent_sessions(limit: i64) -> Vec<Session> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<Session>("""
+        SELECT timer_session_id AS "set", entry_kind AS kind, started_at AS started, completed_at AS ended,
+          duration_seconds AS seconds
+        FROM focus_sessions ORDER BY completed_at DESC, id DESC LIMIT ?
+    """, [sql.int(limit)])?
+}
+
+/// Any focus counts as at least a minute; the rest rounds to the nearest one.
+pub fn focus_minutes(seconds: i64) -> i64 {
+    if seconds <= 0 { 0 } else { std.num.max(1i64, (seconds + 30) / 60) }
+}
+
+@derive(Copy, Eq)
+pub enum Part { Focus, Partial, Pause, Break }
+
+@derive(Copy)
+pub struct Segment { part: Part, start: i64, minutes: i64 }
+
+/// The sessions that belong to one run of the timer, in start order.
+pub struct FocusRun {
+    entries: Vec<Session>
+    segments: Vec<Segment>
+    /// Minutes from the first start to the last end, at least 1.
+    span: i64
+}
+
+pub fn FocusRun.count(r: FocusRun, part: Part) -> i64 {
+    let n = 0i64
+    for s in r.segments { if s.part == part { n += 1 } }
+    n
+}
+
+pub fn FocusRun.seconds(r: FocusRun) -> i64 {
+    let n = 0i64
+    for e in r.entries { n += e.seconds }
+    n
+}
+
+pub fn FocusRun.last(r: FocusRun) -> i64 { r.entries[r.entries.len() - 1].ended.ms }
+
+const MINUTE: i64 = 60_000
+
+/// A break shows as soon as it starts, before the next session is saved.
+fn open_break(s: Session, t: Timer, now: i64) -> i64 {
+    let end = 0i64
+    if t.finished is .Some(f) && f.set == s.set { end = f.at }
+    else if t.running() {
+        match t.stage {
+            .Focus { set, started, .. } if set == s.set => end = started
+            .Break { set, .. } if set == s.set => end = now
+            _ => ()
+        }
+    }
+    std.num.max(end, s.ended.ms)
+}
+
+fn FocusRun.build(move entries: Vec<Session>, t: Timer, now: i64) -> FocusRun {
+    let first = entries[0].started.ms
+    let last = first
+    let segments: Vec<Segment> = []
+    for i in 0..entries.len() {
+        let e = entries[i]
+        let start = e.started.ms
+        let focused = std.num.min(start + e.seconds * 1000, e.ended.ms)
+        last = if i + 1 < entries.len() { entries[i + 1].started.ms } else { open_break(e, t, now) }
+        let kind: Part = if e.kind == .Partial { .Partial } else { .Focus }
+        for (part, from, to) in [(kind, start, focused), (.Pause, focused, e.ended.ms), (.Break, e.ended.ms, last)] {
+            let minutes = (to - from + MINUTE / 2).div_floor(MINUTE)
+            if part == kind || minutes > 0 { segments.push(Segment { part, start: from - first, minutes }) }
+        }
+    }
+    FocusRun { entries: move entries, segments: move segments, span: std.num.max(1i64, (last - first + MINUTE - 1) / MINUTE) }
+}
+
+/// Newest run first.
+pub fn focus_runs(sessions: [Session], t: Timer, now: i64) -> Vec<FocusRun> {
+    let groups = std.OrderedMap.new<str, Vec<Session>>()
+    let sorted: Vec<Session> = [s.clone() for s in sessions]
+    sorted.sort_by(|a, b| a.started.cmp(b.started))
+    for s in sorted {
+        let group = groups.remove(s.set) ?? []
+        group.push(s.clone())
+        groups.insert(s.set.clone(), move group)
+    }
+    let runs: Vec<FocusRun> = []
+    groups.for_each(|_set, entries| runs.push(FocusRun.build(entries.clone(), t, now)))
+    runs.sort_by(|a, b| b.last().cmp(a.last()))
+    runs
+}

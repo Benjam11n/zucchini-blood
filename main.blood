@@ -25,10 +25,6 @@ fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Clock } {
     }
 }
 
-fn library_folder() -> str needs { std.sys.Env } {
-    "${std.sys.home_dir() ?? "."}/Library/Application Support/Zucchini Blood"
-}
-
 fn run(paths: Paths) needs { sql.Db, Snapshots, SQLite, Mac, ui.WindowHost, std.sys.Fs, std.sys.Clock }
     fails { sql.Error, std.sys.IoError } {
     migrate(paths.migrations())?

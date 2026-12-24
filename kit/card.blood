@@ -14,8 +14,6 @@ pub fn card<M>(mut v: ui.View<M>, p: Palette, gap: f32 = 16.0) -> ui.Box {
     ui.Box { style, gap }
 }
 
-pub const CARD_TITLE: Type = Type { size: 16.0, line: 22.0, face: .Medium }
-
 /// How far the hard shadow of raised elements falls to the right and down.
 pub fn Palette.drop(p: Palette) -> f32 { p.pick_f(2.0, 3.0) }
 

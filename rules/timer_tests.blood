@@ -1,0 +1,30 @@
+namespace zucchini
+
+test "a set runs focus, short break, focus, long break and records every block" {
+    let plan = Plan { focus: 60, short_rest: 10, long_rest: 20, cycles: 2 }
+    let t = Timer.idle(plan).toggle(plan, "a", 0)
+    assert t.advance(plan, 59_999).is_none()
+    let .Some(first) = t.advance(plan, 60_500) else { fail sql.Error.NotFound }
+    assert first.notice.title == "Focus complete"
+    let .Some(s) = first.session else { fail sql.Error.NotFound }
+    assert s.seconds == 60 && s.ended.ms == 60_000
+    assert first.timer.stage == .Break { set: "a", kind: .Short, clock: .Running { ends: 70_500 } }
+    let .Some(second) = first.timer.advance(plan, 70_500) else { fail sql.Error.NotFound }
+    assert second.timer.cycles == 1 && second.timer.focusing()
+    let .Some(third) = second.timer.advance(plan, 130_500) else { fail sql.Error.NotFound }
+    assert third.notice.title == "Focus set complete"
+    let .Some(end) = third.timer.advance(plan, 150_500) else { fail sql.Error.NotFound }
+    assert end.timer == Timer { length: 60_000, finished: .Some(Finished { set: "a", at: 150_500 }) }
+}
+
+test "pausing keeps the time left, and a reset records whole seconds of focus" {
+    let plan = Plan {}
+    let t = Timer.idle(plan).toggle(plan, "a", 1000)
+    assert t.partial(1999).is_none()
+    let paused = t.toggle(plan, "b", 61_000)
+    assert paused.left(999_000) == 2_640_000
+    let .Some(s) = paused.partial(999_000) else { fail sql.Error.NotFound }
+    assert s.seconds == 60
+    assert paused.toggle(plan, "b", 100_000).left(100_000) == 2_640_000
+    assert countdown(59_001) == "01:00" && countdown(0) == "00:00"
+}

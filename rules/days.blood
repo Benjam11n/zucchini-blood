@@ -1,0 +1,100 @@
+namespace zucchini
+
+/// Why an unfinished day does not break the streak.
+@derive(Copy, Eq)
+pub enum Excuse { Rest, Sick, Moved }
+
+pub fn Excuse.name(e: Excuse) -> str {
+    match e { .Rest => "rest", .Sick => "sick", .Moved => "rescheduled" }
+}
+
+impl sql.FromVal for Excuse {
+    fn from_val(v: sql.Val) -> Excuse fails { sql.Error } {
+        let .Text(s) = v else { fail .Decode }
+        for e in [Excuse.Rest, .Sick, .Moved] { if s == e.name() { return e } }
+        fail .Decode
+    }
+}
+
+/// Rest and sick days are chosen; a moved day is only ever the result of settling it.
+pub fn day_off(status: Option<Excuse>) -> bool { status == .Some(.Rest) || status == .Some(.Sick) }
+
+pub fn status_on(day: Date) -> Option<Excuse> needs { sql.Db } fails { sql.Error } {
+    sql.scalar_opt<Excuse>("SELECT kind FROM day_status WHERE date=?", [sql.text(day.key())])?
+}
+
+pub fn set_status(day: Date, status: Option<Excuse>, ms: i64) needs { sql.Db } fails { sql.Error } {
+    let _ = match status {
+        .Some(e) => sql.exec("INSERT OR REPLACE INTO day_status(date,kind,created_at) VALUES(?,?,?)",
+            [sql.text(day.key()), sql.text(e.name()), sql.text(iso(ms))])?
+        .None => sql.exec("DELETE FROM day_status WHERE date=?", [sql.text(day.key())])?
+    }
+}
+
+@derive(sql.Row)
+pub struct Carry {
+    pub id: i64
+    pub source: Date
+    pub name: str
+    pub category: Category
+    pub done: bool
+}
+
+pub fn carryovers(day: Date) -> Vec<Carry> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<Carry>("""
+        SELECT c.habit_id AS id, c.source_date AS source, p.habit_name AS name,
+               p.habit_category AS category, c.completed AS done
+        FROM habit_carryovers c JOIN habit_period_status p
+          ON p.habit_id=c.habit_id AND p.frequency='daily' AND p.period_start=c.source_date
+        WHERE c.target_date=? ORDER BY p.habit_sort_order, c.habit_id
+    """, [sql.text(day.key())])?
+}
+
+pub fn toggle_carry(id: i64, source: Date, at: Moment) needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("""
+        UPDATE habit_carryovers SET completed=NOT completed,
+        completed_at=CASE WHEN completed THEN NULL ELSE ? END
+        WHERE habit_id=? AND source_date=? AND target_date=?
+    """, [sql.text(iso(at.ms)), sql.int(id), sql.text(source.key()), sql.text(at.date.key())])?
+}
+
+pub struct Checklist {
+    day: Date
+    status: Option<Excuse>
+    habits: Vec<Routine>
+    carried: Vec<Carry>
+    rings: Rings
+    streak: Streak
+    category_runs: [u64; 3]
+}
+
+fn blocked_by_carry(carried: [Carry], category: Category) -> bool {
+    for c in carried { if !c.done && c.category == category { return true } }
+    false
+}
+
+fn missing(carried: [Carry]) -> bool {
+    for c in carried { if !c.done { return true } }
+    false
+}
+
+pub fn checklist(day: Date) -> Checklist needs { sql.Db } fails { sql.Error } {
+    let habits = routines(day)?
+    let carried = carryovers(day)?
+    let status = status_on(day)?
+    let rings = daily_scores(habits, day)
+    let closed = rolling()?.streak()
+    let complete = status.is_none() && rings.total().complete() && (closed.current == 0 || !missing(carried))
+    let streak = preview(closed, complete)
+    let runs = [0u64; 3]
+    for run in sql.query_as<CategoryRun>("SELECT * FROM category_streak_state", [])? {
+        runs[run.category.index()] = run.current_streak
+    }
+    if !day_off(status) {
+        for cat in categories() {
+            let i = cat.index()
+            if rings.scores[i].complete() && (runs[i] == 0 || !blocked_by_carry(carried, cat)) { runs[i] += 1 }
+        }
+    }
+    Checklist { day, habits: move habits, carried: move carried, status, streak, rings, category_runs: runs }
+}

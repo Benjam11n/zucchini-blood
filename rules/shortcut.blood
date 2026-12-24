@@ -1,0 +1,64 @@
+namespace zucchini
+
+@derive(Copy, Eq)
+pub enum Key { Char(u8), Function(u8), Backspace, Delete, Down, End, Enter, Escape, Home, Insert, Left, PageDown, PageUp, Right, Space, Tab, Up }
+
+@derive(Copy, Eq)
+pub struct Shortcut {
+    command: bool = false
+    control: bool = false
+    option: bool = false
+    shift: bool = false
+    key: Key = .Space
+}
+
+/// Reads an Electron accelerator such as "Command+Shift+Space".
+pub fn parse_shortcut(text: str) -> Option<Shortcut> {
+    let s = Shortcut {}
+    let key: Option<Key> = .None
+    for part in lower(text).split("+") {
+        let token = part.trim()
+        match token {
+            "" => ()
+            "cmd" | "command" | "commandorcontrol" | "cmdorctrl" | "meta" | "super" => s.command = true
+            "ctrl" | "control" => s.control = true
+            "alt" | "option" => s.option = true
+            "shift" => s.shift = true
+            _ => {
+                if key.is_some() { return .None }
+                key = parse_key(token)
+                if key.is_none() { return .None }
+            }
+        }
+    }
+    let .Some(found) = key else { return .None }
+    if !(s.command || s.control || s.option || s.shift) { return .None }
+    .Some(Shortcut { key: found, ..s })
+}
+
+fn parse_key(token: str) -> Option<Key> {
+    let named: Option<Key> = match token {
+        "backspace" => .Some(.Backspace)
+        "delete" => .Some(.Delete)
+        "down" => .Some(.Down)
+        "end" => .Some(.End)
+        "enter" | "return" => .Some(.Enter)
+        "esc" | "escape" => .Some(.Escape)
+        "home" => .Some(.Home)
+        "insert" => .Some(.Insert)
+        "left" => .Some(.Left)
+        "pagedown" => .Some(.PageDown)
+        "pageup" => .Some(.PageUp)
+        "right" => .Some(.Right)
+        "space" => .Some(.Space)
+        "tab" => .Some(.Tab)
+        "up" => .Some(.Up)
+        _ => .None
+    }
+    if named.is_some() { return named }
+    let b = token.byte(0)
+    if token.len() == 1 && (b >= 48 && b <= 57 || b >= 97 && b <= 122) { return .Some(.Char(b)) }
+    if b != 102 { return .None }
+    let n = std.num.parse_i64(token[1..token.len()]) ?? 0
+    if n >= 1 && n <= 24 { .Some(.Function(n.to_u8())) } else { .None }
+}

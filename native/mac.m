@@ -9,7 +9,7 @@
 #include <stdatomic.h>
 #include <unistd.h>
 
-// Keep in step with `Signal` in desktop.blood.
+// Keep in step with `Signal` in native/desktop.blood.
 enum { SIGNAL_OPEN = 1, SIGNAL_WIDGET, SIGNAL_SNOOZE, SIGNAL_QUIT, SIGNAL_WAKE, SIGNAL_THEME, SIGNAL_COLOR,
        SIGNAL_PERMISSION };
 

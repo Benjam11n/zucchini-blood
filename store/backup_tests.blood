@@ -1,0 +1,40 @@
+namespace zucchini
+
+test "a backup restores, keeps a safety copy, and refuses other databases" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv, SQLite, Database(":memory:", .Edit) } {
+        let dir = std.r#test.TempDir.new()?
+        let root = dir.path().clone()
+        defer std.r#test.TempDir.close(move dir)?
+        migrate("migrations")?
+        let day = date("2026-12-23")?
+        let at = Moment { date: day, ms: millis("2026-12-23T10:15:00.250Z")?, minute: 615 }
+        create_habit(HabitDraft { name: "Read" }, at)?
+        toggle_habit(1, at)?
+        let path = "$root/${backup_name(day)}"
+        Snapshots.export_to(path)?
+        create_habit(HabitDraft { name: "Run" }, at)?
+        let seen = inspect_backup(path)?
+        assert seen.name == "zucchini-backup-20261223.db" && seen.habits == 1 && seen.completions == 1
+        assert seen.latest == .Some(day) && seen.sample[0].name == "Read"
+        restore_backup(path, root, "migrations", at.ms)?
+        assert routines(day)?.len() == 1
+        assert inspect_backup("$root/zucchini-before-import-20261223101500250.db")?.habits == 2
+
+        assert run_backup_if_due(.Daily, root, at.ms)?
+        assert !run_backup_if_due(.Daily, root, at.ms + 1000)?
+        assert run_backup_if_due(.Daily, root, at.ms + 86_400_000)?
+        assert newest_backup(root)? == .Some("$root/zucchini-auto-20261224-101500.db")
+        assert auto_backups(root)?.len() == 1
+
+        export_csv("$root/csv")?
+        assert std.sys.Fs.read_text("$root/csv/habits.csv")?.contains("Read")
+        clear_data("migrations")?
+        assert routines(day)?.is_empty()
+
+        sql.exec_script("CREATE TABLE notes(a)")?
+        Snapshots.export_to("$root/other.db")?
+        assert (try inspect_backup("$root/other.db")) is .Err(.UnexpectedTable(_))
+        std.sys.write_text("$root/text.db", "not a database at all, just some text")?
+        assert (try inspect_backup("$root/text.db")) is .Err(.Unreadable)
+    }
+}

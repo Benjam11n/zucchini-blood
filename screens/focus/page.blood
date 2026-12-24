@@ -1,0 +1,207 @@
+namespace zucchini
+
+fn draw_focus(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    v.col("focus", ui.Box { gap: 24.0 }) { mut v =>
+        if app.focus.fault {
+            fault_banner(mut v, "Could not save that focus session. New sessions will keep working.", w, p)
+        }
+        timer_card(app, mut v, w, p)
+        sessions_card(app, mut v, w, p)
+    }
+}
+
+fn fault_banner(mut v: ui.View<Msg>, text: str, w: f32, p: Palette) {
+    let style = v.style(ui.Style {
+        bg: .Some(ink(p.mix(p.destructive, 0.08)))
+        border: .Some(ink(p.mix(p.destructive, 0.25)))
+        border_w: 1.0
+        radius: 20.0
+        pad: ui.Insets.xy(16.0, 12.0)
+    })
+    v.col("fault", ui.Box { style }) { mut v => paragraph(mut v, "text", text, w - 32.0, BODY, p.destructive) }
+}
+
+fn timer_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+    let timer = app.focus.timer
+    let left = timer.left(app.at.ms)
+    let inner = w - CARD_PAD * 2.0
+    let shape = card(mut v, p)
+    let p = p.in_card()
+    v.col("timer", shape) { mut v =>
+        v.row("head", ui.Box { gap: 8.0, align: .Center, h: .Fixed { pt: 28.0 } }) { mut v =>
+            line_in(mut v, "title", "Focused work timer", .Fill, Type { line: 28.0, ..CARD_TITLE }, p.text)
+            let gear = Look { variant: .Ghost, size: .Small, icon: .Some(.Settings2) }
+            button(mut v, "settings", "Settings", gear, p, .Show(.Pomodoro))
+            button(mut v, "widget", "Show widget", Look { variant: .Outline, size: .Small, pad: .Some(17.0) }, p, .ShowWidget)
+            phase_badge(mut v, timer, left, p)
+        }
+        v.col("body", ui.Box { gap: 16.0, align: .Center, pad: ui.Insets { left: 0.0, top: 8.0, right: 0.0, bottom: 0.0, specified: true } }) { mut v =>
+            v.col("set", ui.Box { gap: 12.0, w: .Fixed { pt: inner } }) { mut v =>
+                v.col("clock", ui.Box { gap: 16.0 }) { mut v =>
+                    big_clock(app, mut v, left, p)
+                    roadmap(mut v, timer, app.settings.plan, inner, p)
+                }
+                v.row("options", ui.Box { gap: 10.0 }) { mut v =>
+                    break_box(mut v, timer, app.settings.plan, p)
+                    cycles_box(mut v, app.settings, p)
+                }
+            }
+            timer_actions(mut v, timer, p)
+        }
+    }
+}
+
+fn Timer.final_minute(t: Timer, left: i64) -> bool { t.running() && left <= 60_000 }
+
+fn phase_badge(mut v: ui.View<Msg>, t: Timer, left: i64, p: Palette) {
+    let (label, fill, text) = match t.stage {
+        .Break { kind, .. } => if t.final_minute(left) {
+            ("1 min left", p.mix(p.destructive, p.pick_f(0.1, 0.2)), p.destructive)
+        } else {
+            (if kind == .Long { "Long break" } else { "Short break" }, p.secondary, p.secondary_text)
+        }
+        _ => ("Focus", p.primary, p.primary_text)
+    }
+    pill(mut v, "phase", label, SMALL.cut(.Medium), 20.0, 13.0, .Some(fill), .None, text)
+}
+
+/// The time that is left, or the length of the next focus block to edit while the timer is idle.
+fn big_clock(app: App, mut v: ui.View<Msg>, left: i64, p: Palette) {
+    let size = std.num.clamp(v.vp().w * 0.12, 64.0, 112.0)
+    if app.focus.timer.stage is .Idle {
+        let t = Type { size, line: size * 1.35, face: .BoldTimer }
+        let digit = v.measure_text("0", t.font()) + size * 0.085
+        duration_input(app, mut v, "length", .Focus, t, digit * 2.6, 10.0, true, p)
+    } else {
+        let t = Type { size, line: size, face: .BoldTimer }
+        let color = if app.focus.timer.final_minute(left) { AMBER_LIGHT } else { p.text }
+        line_in(mut v, "left", countdown(left), .Fill, t, color, .Center)
+    }
+}
+
+/// One full set as a colored bar: focus blocks with short breaks between, then a long break.
+fn roadmap(mut v: ui.View<Msg>, t: Timer, plan: Plan, w: f32, p: Palette) {
+    let style = v.style(ui.Style {
+        bg: .Some(ink(p.mix(p.background, 0.4)))
+        border: .Some(ink(p.mix(p.border, 0.6)))
+        border_w: 1.0
+        radius: 20.0
+        pad: ui.Insets.all(11.0)
+    })
+    let p = p.on(p.mix(p.background, 0.4))
+    let stops = plan.stops()
+    let total = stops[stops.len() - 1].to_f32()
+    let current = t.stop(plan)
+    let inner = w - 22.0
+    v.col("roadmap", ui.Box { style, gap: 8.0 }) { mut v =>
+        line(mut v, "total", "Total set: ${rounded_minutes(stops[stops.len() - 1])}", BODY.cut(.Bold), p.text)
+        let track = v.style(ui.Style { bg: .Some(ink(p.mix(p.muted, 0.2))), radius: 10.0, clip_children: true })
+        v.row("bar", ui.Box { style: track, h: .Fixed { pt: 20.0 } }) { mut v =>
+            let before: i64 = 0
+            for i in 0..stops.len() {
+                let color = if i % 2 == 0 { 0x00D492 } else if i + 1 == stops.len() { 0xFF8904 } else { AMBER }
+                let glow = if i % 2 == 0 { 0xA4F4CF } else if i + 1 == stops.len() { 0xFFD6A7 } else { 0xFEE685 }
+                let width = (stops[i] - before).to_f32() / total * inner
+                let part = v.style(ui.Style { bg: .Some(ink(p.mix(color, 0.9))) })
+                v.row("part$i", ui.Box { style: part, w: .Fixed { pt: width }, h: .Fill }) { mut v =>
+                    // The next part covers the rest of the ring around the current one.
+                    if i > 0 && i == current { fill(mut v, "ring", .Fixed { pt: 2.0 }, .Fill, 0.0, p.mix(glow, 0.8)) }
+                }
+                before = stops[i]
+            }
+        }
+        v.row("scale", ui.Box { justify: .SpaceBetween }) { mut v =>
+            let small = Type { size: 11.0, line: 15.7 }
+            line(mut v, "start", "0m", small, p.muted_text)
+            for i in 0..stops.len() { line(mut v, "stop$i", rounded_minutes(stops[i]), small, p.muted_text) }
+        }
+    }
+}
+
+fn rounded_minutes(seconds: i64) -> str { "${(seconds + 30) / 60}m" }
+
+/// Seconds from the start of a set to the end of each block and break in it.
+fn Plan.stops(plan: Plan) -> Vec<i64> {
+    let stops: Vec<i64> = []
+    let at: i64 = 0
+    for i in 1..plan.cycles + 1 {
+        at += plan.focus
+        stops.push(at)
+        at += if i < plan.cycles { plan.short_rest } else { plan.long_rest }
+        stops.push(at)
+    }
+    stops
+}
+
+/// Which part of the set the timer is in.
+fn Timer.stop(t: Timer, plan: Plan) -> u64 {
+    match t.stage {
+        .Break { kind: .Long, .. } => (plan.cycles * 2 - 1).to_u64()
+        .Break { .. } => (std.num.max(t.cycles, 1) * 2 - 1).to_u64()
+        _ => (std.num.min(t.cycles, plan.cycles - 1) * 2).to_u64()
+    }
+}
+
+fn option_box(mut v: ui.View<Msg>, p: Palette) -> ui.Box {
+    let style = v.style(ui.Style {
+        bg: .Some(ink(p.mix(p.background, 0.6)))
+        border: .Some(ink(p.mix(p.border, 0.6)))
+        border_w: 1.0
+        radius: 20.0
+        pad: ui.Insets.xy(13.0, 11.0)
+    })
+    ui.Box { style, h: .Fixed { pt: 83.7 } }
+}
+
+fn break_box(mut v: ui.View<Msg>, t: Timer, plan: Plan, p: Palette) {
+    let shape = option_box(mut v, p)
+    let long = t.stage is .Break { kind: .Long, .. } || t.cycles + 1 >= plan.cycles
+    v.col("breaks", ui.Box { gap: 5.0, ..shape }) { mut v =>
+        line(mut v, "title", "QUICK BREAKS", EYEBROW, p.muted_text)
+        let lengths = "${countdown(plan.short_rest * 1000)} short · ${countdown(plan.long_rest * 1000)} long"
+        line(mut v, "lengths", lengths, BODY.cut(.Medium), p.text)
+        line(mut v, "next", "Next break: ${if long { "long" } else { "short" }}", SMALL, p.muted_text)
+    }
+}
+
+fn cycles_box(mut v: ui.View<Msg>, s: Settings, p: Palette) {
+    let shape = option_box(mut v, p)
+    let n = s.plan.cycles
+    v.col("cycles", ui.Box { gap: 6.0, ..shape }) { mut v =>
+        line(mut v, "title", "LONG BREAK AFTER", EYEBROW, p.muted_text)
+        v.row("steps", ui.Box { justify: .SpaceBetween, align: .Center }) { mut v =>
+            let p = p.on(p.mix(p.background, 0.6))
+            let less = Look { variant: .Outline, size: .Small, icon: .Some(.Minus), disabled: n <= 1 }
+            icon_button(mut v, "less", "Decrease cycles before long break", less, p, .Change(s.with_cycles(n - 1)))
+            line(mut v, "count", plural(n, "session"), BODY.cut(.Medium), p.text)
+            let more = Look { variant: .Outline, size: .Small, icon: .Some(.Plus), disabled: n >= 12 }
+            icon_button(mut v, "more", "Increase cycles before long break", more, p, .Change(s.with_cycles(n + 1)))
+        }
+    }
+}
+
+fn Settings.with_cycles(s: Settings, cycles: i64) -> Settings {
+    let next = s.clone()
+    next.plan.cycles = cycles
+    next
+}
+
+fn timer_actions(mut v: ui.View<Msg>, t: Timer, p: Palette) {
+    let big = Look { size: .Large, w: .Fixed { pt: 144.0 } }
+    v.row("actions", ui.Box { w: .Hug, gap: 10.0 }) { mut v =>
+        if t.running() {
+            button(mut v, "toggle", "Pause", Look { variant: .Secondary, icon: .Some(.Pause), ..big }, p, .ToggleTimer)
+        } else {
+            let label = if t.stage is .Idle { "Start" } else { "Resume" }
+            button(mut v, "toggle", label, Look { icon: .Some(.Play), ..big }, p, .ToggleTimer)
+        }
+        match t.stage {
+            .Idle => {}
+            .Focus { .. } => button(mut v, "reset", "Reset", Look { variant: .Outline, icon: .Some(.RotateCcw), ..big }, p, .ResetTimer)
+            .Break { kind, .. } => {
+                let label = if kind == .Long { "Skip long break" } else { "Skip short break" }
+                button(mut v, "skip", label, Look { variant: .Outline, icon: .Some(.SkipForward), w: .Hug, ..big }, p, .SkipBreak)
+            }
+        }
+    }
+}

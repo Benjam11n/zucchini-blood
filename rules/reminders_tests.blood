@@ -1,0 +1,34 @@
+namespace zucchini
+
+test "each reminder is sent once, and a late start gets the right one" {
+    let day = date("2026-12-23")?
+    let s = Settings { reminder_time: 1230 }
+    let log = ReminderLog {}
+    assert on_time(log, s, at_minute(day, 1229), at_minute(day, 1230)) == .Some(.Daily)
+    assert on_time(log, s, at_minute(day, 1230), at_minute(day, 1231)).is_none()
+    assert catch_up(log, s, at_minute(day, 1229)).is_none()
+    assert catch_up(log, s, at_minute(day, 1300)) == .Some(.CatchUp)
+    assert catch_up(log, s, at_minute(day, 1390)) == .Some(.Missed)
+    let sent = log.sent(.Daily, day)
+    assert catch_up(sent, s, at_minute(day, 1300)).is_none()
+    assert catch_up(sent, s, at_minute(day, 1390)) == .Some(.LastHour)
+    assert catch_up(sent.sent(.LastHour, day), s, at_minute(day, 1390)).is_none()
+    assert catch_up(sent, s, at_minute(day.plus(1), 1300)) == .Some(.CatchUp)
+    let off = Settings { reminder: false }
+    assert catch_up(log, off, at_minute(day, 1300)).is_none()
+    assert on_time(log, off, at_minute(day, 1379), at_minute(day, 1380)) == .Some(.LastHour)
+}
+
+test "a snooze holds reminders back until it ends" {
+    let day = date("2026-12-23")?
+    let s = Settings {}
+    let start = at_minute(day, 1225)
+    let log = ReminderLog { snoozed_until: .Some(start.ms + 15 * 60_000) }
+    assert on_time(log, s, start, at_minute(day, 1230)).is_none()
+    assert on_time(log, s, at_minute(day, 1239), at_minute(day, 1240)) == .Some(.Snoozed)
+    assert log.sent(.Snoozed, day) == ReminderLog { reminded: .Some(day) }
+}
+
+fn at_minute(day: Date, minute: i64) -> Moment {
+    Moment { date: day, ms: day.days * 86_400_000 + minute * 60_000, minute }
+}

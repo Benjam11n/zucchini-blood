@@ -49,3 +49,20 @@ fn RunView.counts(view: RunView) -> str {
     }
     text
 }
+
+const RECENT_SESSIONS: i64 = 30
+
+/// Reads what the Focus page shows about past sessions.
+pub fn FocusState.reload(mut focus: FocusState, at: Moment) needs { sql.Db, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+    let sessions = recent_sessions(RECENT_SESSIONS)?
+    let seconds = 0i64
+    focus.loops = 0
+    for s in sessions {
+        if local(s.ended.ms)?.date == at.date {
+            seconds += s.seconds
+            if s.kind == .Completed { focus.loops += 1 }
+        }
+    }
+    focus.minutes = focus_minutes(seconds)
+    focus.runs = run_views(sessions, focus.timer, at.ms)?
+}

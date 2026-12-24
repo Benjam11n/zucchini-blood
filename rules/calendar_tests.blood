@@ -1,0 +1,14 @@
+namespace zucchini
+
+test "calendar respects leap years, Sunday weeks, and UTC milliseconds" {
+    let leap = date("2024-02-29")?
+    assert period(.Monthly, leap).end == leap
+    assert period(.Weekly, leap).start.key() == "2024-02-25"
+    assert period(.Weekly, leap).end.key() == "2024-03-02"
+    assert leap.plus(1).key() == "2024-03-01"
+    assert leap.weekday() == 4
+    assert iso(0) == "1970-01-01T00:00:00.000Z"
+    assert millis(iso(1772897880970))? == 1772897880970
+    assert parse_time("24:00").is_none()
+    assert parse_time("20:30") == .Some(1230)
+}

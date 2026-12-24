@@ -98,15 +98,6 @@ pub struct Preferences {
     shortcuts: Shortcuts = Shortcuts {}
 }
 
-/// The shortcuts that work outside the app: what the system knows of the settings.
-pub struct Shortcuts {
-    toggle: Hotkey = Hotkey {}
-    reset: Hotkey = Hotkey {}
-}
-
-/// `wanted` is what was last asked for, and `active` what works.
-pub struct Hotkey { wanted: str = "", active: str = "" }
-
 pub struct HistoryState {
     reviewing: bool = false
     /// The day shown beside the page. Its month is the one listed.
@@ -127,15 +118,6 @@ pub struct Toast { title: str, body: str = "", picture: Option<Picture> = .None,
 /// Confetti from a point on the monotonic clock until a moment, in milliseconds.
 @derive(Copy)
 pub struct Party { start_ns: u64, until: i64 }
-
-/// The folders with the user's data and with what ships with the app.
-pub struct Paths { data: str = "", assets: str = "." }
-
-pub fn Paths.database(p: Paths) -> str { "${p.data}/zucchini.db" }
-pub fn Paths.backups(p: Paths) -> str { "${p.data}/Backups" }
-pub fn Paths.migrations(p: Paths) -> str { "${p.assets}/migrations" }
-pub fn Paths.fonts(p: Paths) -> str { "${p.assets}/assets/fonts" }
-pub fn Paths.images(p: Paths) -> str { "${p.assets}/assets/images" }
 
 pub struct App {
     at: Moment

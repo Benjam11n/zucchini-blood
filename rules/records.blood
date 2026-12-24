@@ -1,0 +1,114 @@
+namespace zucchini
+
+/// A habit as it was during one of its periods.
+@derive(sql.Row)
+pub struct Mark {
+    pub habit: i64
+    pub name: str
+    pub category: Category
+    pub frequency: Frequency
+    pub order: i64
+    pub target: u64
+    pub count: u64
+    pub completed: bool
+    pub finished: Option<Stamp>
+    pub start: Date
+    pub end: Date
+}
+
+pub fn Mark.done(m: Mark) -> bool { m.count >= m.target }
+
+/// Progress past the target does not make up for other habits.
+pub fn Mark.score(m: Mark) -> Score { Score { done: std.num.min(m.count, m.target), total: m.target } }
+
+const MARKS: str = """
+    SELECT habit_id AS habit, habit_name AS name, habit_category AS category, frequency, habit_sort_order AS "order",
+      habit_target_count AS target, completed_count AS count, completed, completed_at AS finished,
+      period_start AS start, period_end AS "end"
+    FROM habit_period_status
+"""
+
+/// Periods that ended in the span, oldest first.
+pub fn marks_ending(span: Period) -> Vec<Mark> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<Mark>("$MARKS WHERE period_end BETWEEN ? AND ? ORDER BY period_end, habit_sort_order, habit_id",
+        [sql.text(span.start.key()), sql.text(span.end.key())])?
+}
+
+/// Marks of the same habit together, in order of first appearance.
+pub fn by_habit(marks: [Mark]) -> Vec<Vec<Mark>> {
+    let at = Map.new<i64, u64>()
+    let groups: Vec<Vec<Mark>> = []
+    for m in marks {
+        if at.lookup(m.habit) is .Some(i) { groups[i].push(m.clone()) }
+        else {
+            at.insert(m.habit, groups.len())
+            groups.push([m.clone()])
+        }
+    }
+    groups
+}
+
+fn score_in(marks: [Mark], span: Period) -> Score {
+    let sum = Score {}
+    for m in marks {
+        if !span.has(m.end) { continue }
+        let s = m.score()
+        sum.done += s.done
+        sum.total += s.total
+    }
+    sum
+}
+
+/// How a day ended for the streak.
+@derive(Copy, Eq, sql.Row)
+pub struct Summary {
+    pub date: Date
+    pub complete: bool
+    pub frozen: bool
+    pub streak: u64
+    pub status: Option<Excuse>
+}
+
+@derive(Copy, Eq)
+pub enum Verdict { Complete, Freeze, Missed, InProgress, Excused(Excuse), Empty }
+
+pub fn Summary.verdict(s: Summary, today: bool) -> Verdict {
+    if s.status is .Some(e) { return .Excused(e) }
+    if s.frozen { .Freeze } else if s.complete { .Complete } else if today { .InProgress } else { .Missed }
+}
+
+pub fn summaries(span: Period) -> Vec<Summary> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<Summary>("""
+        SELECT date, all_completed AS complete, freeze_used AS frozen, streak_count_after_day AS streak, day_status AS status
+        FROM daily_summary WHERE date BETWEEN ? AND ? ORDER BY date
+    """, [sql.text(span.start.key()), sql.text(span.end.key())])?
+}
+
+@derive(Copy, sql.Row)
+pub struct FocusDay { pub date: Date, pub seconds: i64 }
+
+pub fn focus_days(span: Period) -> Vec<FocusDay> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<FocusDay>("""
+        SELECT completed_date AS date, sum(duration_seconds) AS seconds FROM focus_sessions
+        WHERE completed_date BETWEEN ? AND ? GROUP BY completed_date
+    """, [sql.text(span.start.key()), sql.text(span.end.key())])?
+}
+
+/// Everything recorded in a span of days.
+struct Records { marks: Vec<Mark>, days: Vec<Summary>, focus: Vec<FocusDay> }
+
+fn records(span: Period) -> Records needs { sql.Db } fails { sql.Error } {
+    Records { marks: marks_ending(span)?, days: summaries(span)?, focus: focus_days(span)? }
+}
+
+fn Records.minutes(r: Records, span: Period) -> i64 {
+    let seconds = 0i64
+    for f in r.focus { if span.has(f.date) { seconds += f.seconds } }
+    focus_minutes(seconds)
+}
+
+fn Records.count(r: Records, span: Period, keep: |Summary| -> bool) -> i64 {
+    let n = 0i64
+    for d in r.days { if span.has(d.date) && keep(d) { n += 1 } }
+    n
+}

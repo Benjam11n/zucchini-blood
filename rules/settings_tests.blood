@@ -1,0 +1,18 @@
+namespace zucchini
+
+test "settings survive a round trip and bad stored values fall back alone" {
+    provide { std.sys.SystemFs, SQLite, Database(":memory:", .Edit) } {
+        migrate("migrations")?
+        assert load_settings()? == Settings {}
+        let s = Settings { theme: .Dark, snooze: 30, plan: Plan { cycles: 4 }, tray: true }
+        s.fitness = CategoryStyle { label: "Body", color: 0x00FFAA, icon: .Heart }
+        save_settings(s)?
+        assert load_settings()? == s
+        let _ = sql.exec("UPDATE settings SET reminder_snooze_minutes=999, reminder_time='9:99', category_preferences='{'", [])?
+        let back = load_settings()?
+        assert back.snooze == 15 && back.reminder_time == 1230
+        assert back.fitness == Settings {}.fitness && back.theme == .Dark
+        save_settings(Settings { snooze: 0 }) catch { sql.Error.Usage => return, _ => ? }
+        assert false
+    }
+}

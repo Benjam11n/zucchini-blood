@@ -1,0 +1,24 @@
+namespace zucchini
+
+test "carry, freeze, rest, sick, and idempotent rollover preserve the Electron rules" {
+    provide { std.sys.SystemFs, SQLite, Database(":memory:", .Edit) } {
+        migrate("migrations")?
+        let d = date("2026-12-01")?
+        let at = Moment { date: d, ms: millis("2026-12-01T12:00:00Z")?, minute: 720 }
+        create_habit(HabitDraft { name: "Read" }, at)?
+        toggle_habit(1, at)?
+        assert checklist(d)?.streak == Streak { current: 1, best: 1, freezes: 1 }
+        sync_days(d.plus(2))?
+        assert status_on(d.plus(1))? == .Some(.Moved)
+        assert checklist(d.plus(2))?.carried.len() == 1
+        sync_days(d.plus(3))?
+        sync_days(d.plus(3))?
+        assert checklist(d.plus(3))?.streak == Streak { current: 1, best: 1, freezes: 0 }
+        assert sql.scalar<i64>("SELECT count(*) FROM daily_summary", [])? == 3
+        set_status(d.plus(3), .Some(.Rest), at.ms)?
+        set_status(d.plus(4), .Some(.Sick), at.ms)?
+        sync_days(d.plus(5))?
+        assert checklist(d.plus(5))?.streak.current == 1
+        assert checklist(d.plus(5))?.carried.is_empty()
+    }
+}

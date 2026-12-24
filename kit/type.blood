@@ -88,3 +88,11 @@ pub fn Type.tall(t: Type, line: f32) -> Type { Type { line, ..t } }
 pub fn Type.font(t: Type) -> ui.Font { ui.Font { size_pt: t.size, face: t.face.slot(), explicit_face: true } }
 
 pub fn Type.style(t: Type, color: u32) -> ui.Style { ui.Style { color: .Some(ink(color)), font: t.font() } }
+
+pub const CARD_TITLE: Type = Type { size: 16.0, line: 22.0, face: .Medium }
+
+pub const PAGE_TITLE: Type = Type { size: 30.0, line: 38.0, face: .BoldTight }
+
+const METRIC: Type = Type { size: 48.0, line: 48.0, face: .BoldDisplay }
+
+const EYEBROW: Type = Type { size: 11.0, line: 15.7, face: .BoldWider }

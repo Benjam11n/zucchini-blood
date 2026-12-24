@@ -9,6 +9,4 @@ data/
 *.exp
 *.o
 *.obj
-/zucchini
-/zucchini-prototype.sqlite*
 /Zucchini Blood.app/

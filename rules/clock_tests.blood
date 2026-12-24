@@ -1,0 +1,8 @@
+namespace zucchini
+
+test "a time can be typed the way people write it" {
+    assert clock(1230) == "08:30 PM" && clock(0) == "12:00 AM" && clock(725) == "12:05 PM"
+    for text in ["08:30 PM", "20:30", " 8:30pm "] { assert read_clock(text) == .Some(1230) }
+    assert read_clock("8 pm") == .Some(1200) && read_clock("12:05 am") == .Some(5)
+    for text in ["", "24:00", "13:00 pm", "8:75", "noon"] { assert read_clock(text).is_none() }
+}

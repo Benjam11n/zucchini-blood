@@ -1,0 +1,27 @@
+namespace zucchini
+
+/// The activity rings of a day: fitness outside, then nutrition, then productivity.
+pub fn activity_rings<M>(mut v: ui.View<M>, key: str, size: f32, rings: Rings, s: Settings, p: Palette, alpha: f32 = 1.0) {
+    let width = std.num.max((size * 0.12).round(), 3.0)
+    let gap = std.num.max((size * 0.035).round(), 1.0)
+    let center = ui.canvas.Pt.new(size / 2.0, size / 2.0)
+    let track = p.mix(p.pick(0xE4E4E7, 0x27272A), alpha * p.pick_f(0.6, 0.7))
+    v.canvas_static(key, ui.Size { w: size, h: size }) { mut c =>
+        let radius = (size - width) / 2.0
+        for category in ring_order() {
+            let score = rings.scores[category.index()]
+            circle(mut c, center, radius, width, 1.0, track)
+            if score.done > 0 {
+                circle(mut c, center, radius, width, score.done.to_f32() / score.total.to_f32(), p.mix(s.style(category).color, alpha))
+            }
+            radius -= width + gap
+        }
+    }
+    v.decorative()
+}
+
+/// Part of a circle, clockwise from the top.
+fn circle(mut c: ui.canvas.Ctx, center: ui.canvas.Pt, radius: f32, width: f32, share: f32, color: u32) {
+    let start = -TAU / 4.0
+    c.arc(center, radius, start, start + TAU * share, ui.canvas.StrokeStyle { width, ink: ink(color), caps: ui.CAP_ROUND })
+}

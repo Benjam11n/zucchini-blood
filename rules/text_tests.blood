@@ -1,0 +1,12 @@
+namespace zucchini
+
+test "letters change case and other text stays" {
+    assert upper("Séance 7a") == "SéANCE 7A"
+    assert lower("Command+F2") == "command+f2"
+    assert plural(1, "day") == "1 day" && plural(0, "day") == "0 days"
+    assert thousands(-1234567) == "-1,234,567" && thousands(1005) == "1,005"
+}
+
+test "file sizes read well" {
+    assert size_text(900) == "900 B" && size_text(1536) == "1.5 KB" && size_text(3_250_586) == "3.1 MB"
+}
