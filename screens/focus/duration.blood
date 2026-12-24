@@ -1,7 +1,7 @@
 namespace zucchini
 
 /// Minutes and seconds in two boxes.
-fn duration_input(
+pub fn duration_input(
     app: App,
     mut v: ui.View<Msg>,
     key: str,

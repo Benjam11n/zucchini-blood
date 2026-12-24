@@ -4,7 +4,7 @@ namespace zucchini
 @derive(Copy, Eq)
 pub enum Picture { Logo, Celebrate, Determined, Flame, Freeze, Sad, Habits, Streaks, Focus, Reminders }
 
-fn pictures() -> [Picture; 10] {
+priv fn pictures() -> [Picture; 10] {
     [.Logo, .Celebrate, .Determined, .Flame, .Freeze, .Sad, .Habits, .Streaks, .Focus, .Reminders]
 }
 
@@ -24,7 +24,7 @@ pub fn Picture.file(picture: Picture) -> str {
 }
 
 /// The largest size it is drawn at, in points. All of them are square.
-fn Picture.size(picture: Picture) -> f32 {
+pub fn Picture.size(picture: Picture) -> f32 {
     match picture {
         .Logo => 48.0
         .Celebrate => 128.0
@@ -35,7 +35,7 @@ fn Picture.size(picture: Picture) -> f32 {
 
 /// The pictures as the renderer of one window knows them.
 @derive(Copy)
-pub struct Art { images: [ui.ImageId; 10] = [ui.ImageId.none(); 10] }
+pub struct Art { pub images: [ui.ImageId; 10] = [ui.ImageId.none(); 10] }
 
 pub fn load_art(mut w: ui.Window, folder: str) -> Art needs { Mac, ui.WindowHost } {
     let art = Art {}
@@ -50,7 +50,7 @@ pub fn load_art(mut w: ui.Window, folder: str) -> Art needs { Mac, ui.WindowHost
     art
 }
 
-fn Picture.slot(picture: Picture) -> u64 {
+pub fn Picture.slot(picture: Picture) -> u64 {
     let all = pictures()
     for i in 0..all.len() { if all[i] == picture { return i } }
     0

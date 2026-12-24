@@ -4,26 +4,26 @@ namespace zucchini
 /// alpha in the design is mixed with the surface under it by `over`.
 @derive(Eq)
 pub struct Palette {
-    dark: bool
-    background: u32
-    foreground: u32
-    card: u32
-    card_text: u32
-    primary: u32
-    primary_text: u32
-    secondary: u32
-    secondary_text: u32
-    muted: u32
-    muted_text: u32
-    accent: u32
-    destructive: u32
-    border: u32
-    input: u32
-    chart: u32
-    track: u32
+    pub dark: bool
+    pub background: u32
+    pub foreground: u32
+    pub card: u32
+    pub card_text: u32
+    pub primary: u32
+    pub primary_text: u32
+    pub secondary: u32
+    pub secondary_text: u32
+    pub muted: u32
+    pub muted_text: u32
+    pub accent: u32
+    pub destructive: u32
+    pub border: u32
+    pub input: u32
+    pub chart: u32
+    pub track: u32
     /// What is being drawn on, and the color of plain text there.
-    surface: u32
-    text: u32
+    pub surface: u32
+    pub text: u32
 }
 
 pub const LIGHT: Palette = Palette {
@@ -89,7 +89,7 @@ pub fn Palette.pick_f(p: Palette, light: f32, dark: f32) -> f32 { if p.dark { da
 pub const WHITE: u32 = 0xFFFFFF
 
 /// Mixes two colors channel by channel: `by(under, over)` gives each new channel.
-fn mix(under: u32, over: u32, by: |f32, f32| -> f32) -> u32 {
+pub fn mix(under: u32, over: u32, by: |f32, f32| -> f32) -> u32 {
     let rgb: u32 = 0
     for at in [16u32, 8, 0] {
         let level = by(((under >> at) & 255).to_f32(), ((over >> at) & 255).to_f32())
@@ -106,7 +106,7 @@ pub fn over(surface: u32, color: u32, alpha: f32) -> u32 {
 /// The CSS brightness filter.
 pub fn bright(color: u32, factor: f32) -> u32 { mix(color, color, |level, _| level * factor) }
 
-pub fn luminance(color: u32) -> f32 {
+priv fn luminance(color: u32) -> f32 {
     let r = ((color >> 16) & 255).to_f32()
     let g = ((color >> 8) & 255).to_f32()
     let b = (color & 255).to_f32()
@@ -124,4 +124,4 @@ pub fn ink(color: u32) -> ui.Color { ui.Color.from_rgb(color, 1.0) }
 pub const SKY: u32 = 0x00BCFF
 pub const AMBER: u32 = 0xFFB900
 
-const AMBER_LIGHT: u32 = 0xFFD230
+pub const AMBER_LIGHT: u32 = 0xFFD230

@@ -1,7 +1,7 @@
 namespace zucchini
 
 /// The History page: a year at a glance and the days of one month, or the weekly review.
-fn draw_history(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+pub fn draw_history(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let h = app.history
     v.col("history", ui.Box { gap: 24.0 }) { mut v =>
         v.row("head", ui.Box { gap: 16.0, align: .Center }) { mut v =>
@@ -24,7 +24,7 @@ fn draw_history(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
 }
 
 /// Steps through the months, and picks a year.
-fn month_choice(app: App, mut v: ui.View<Msg>, p: Palette) {
+priv fn month_choice(app: App, mut v: ui.View<Msg>, p: Palette) {
     let first = app.history.date.first()
     let style = v.style(ui.Style { border: .Some(ink(p.mix(p.border, 0.7))), border_w: 1.0, radius: 16.0, pad: ui.Insets.xy(5.0, 1.0) })
     v.row("month", ui.Box { style, w: .Hug, gap: 4.0, align: .Center }) { mut v =>
@@ -43,15 +43,15 @@ fn month_choice(app: App, mut v: ui.View<Msg>, p: Palette) {
     }
 }
 
-fn month_step(h: HistoryState, to: Date, name: str, icon: Icon, mut v: ui.View<Msg>, p: Palette) {
+priv fn month_step(h: HistoryState, to: Date, name: str, icon: Icon, mut v: ui.View<Msg>, p: Palette) {
     let look = Look { variant: .Ghost, size: .Small, icon: .Some(icon), disabled: !h.years.contains(to.year()) }
     icon_button(mut v, name, name, look, p, .ShowMonth(to))
 }
 
-const SQUARE: f32 = 14.0
+priv const SQUARE: f32 = 14.0
 
 /// Every day of the year as a square, a week per column. It scrolls sideways.
-fn year_graph(h: HistoryState, today: Date, mut v: ui.View<Msg>, w: f32, p: Palette) {
+priv fn year_graph(h: HistoryState, today: Date, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let weeks = h.cells.len() / 7
     let wide = weeks.to_f32() * (SQUARE + 6.0) - 6.0
     let most = std.num.max(wide - (w - 34.0), 0.0)
@@ -80,7 +80,7 @@ fn year_graph(h: HistoryState, today: Date, mut v: ui.View<Msg>, w: f32, p: Pale
     } }
 }
 
-fn day_square(cell: Cell, chosen: Date, today: Date, mut v: ui.View<Msg>, p: Palette) {
+priv fn day_square(cell: Cell, chosen: Date, today: Date, mut v: ui.View<Msg>, p: Palette) {
     let (edge, fill) = match cell.verdict {
         .Complete => (p.mix(p.primary, 0.8), p.primary)
         .Freeze => (p.mix(0x00A6F4, 0.85), p.mix(SKY, 0.85))
@@ -113,7 +113,7 @@ fn day_square(cell: Cell, chosen: Date, today: Date, mut v: ui.View<Msg>, p: Pal
 }
 
 /// What a day in the year came to, on three lines.
-fn Cell.about(cell: Cell) -> str {
+pub fn Cell.about(cell: Cell) -> str {
     let done = if cell.score.total == 0 { "No daily habits tracked" } else { "${cell.score.done}/${cell.score.total} daily habits completed" }
     let detail = match cell.verdict {
         .Complete => "All daily habits completed"
@@ -128,7 +128,7 @@ fn Cell.about(cell: Cell) -> str {
     "${cell.date.label("%a %e %b %Y")}\n$done\n$detail"
 }
 
-fn month_table(h: HistoryState, today: Date, mut v: ui.View<Msg>, p: Palette) {
+priv fn month_table(h: HistoryState, today: Date, mut v: ui.View<Msg>, p: Palette) {
     let days = h.month()
     v.col("month-days", ui.Box { gap: 20.0 }) { mut v =>
         v.row("title", ui.Box { gap: 12.0, align: .Baseline }) { mut v =>
@@ -162,7 +162,7 @@ fn month_table(h: HistoryState, today: Date, mut v: ui.View<Msg>, p: Palette) {
 
 /// The six columns of the table: `cell` draws one, given its number and width.
 @inline
-fn table_row(mut v: ui.View<Msg>, pad: f32, cell: |mut ui.View<Msg>, u64, ui.Sizing| -> ()) {
+priv fn table_row(mut v: ui.View<Msg>, pad: f32, cell: |mut ui.View<Msg>, u64, ui.Sizing| -> ()) {
     v.row("cells", ui.Box { h: .Fill, gap: 12.0, align: .Center, pad: ui.Insets { left: pad, right: 2.0 } }) { mut v =>
         let widths: [ui.Sizing; 6] = [.Fixed { pt: 72.0 }, .Fill, .Fixed { pt: 72.0 }, .Fixed { pt: 80.0 }, .Fixed { pt: 80.0 }, .Fixed { pt: 38.0 }]
         for i in 0..6 { cell(mut v, i, widths[i]) }

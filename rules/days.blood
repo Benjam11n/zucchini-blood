@@ -59,20 +59,20 @@ pub fn toggle_carry(id: i64, source: Date, at: Moment) needs { sql.Db } fails { 
 }
 
 pub struct Checklist {
-    day: Date
-    status: Option<Excuse>
-    habits: Vec<Routine>
-    carried: Vec<Carry>
-    rings: Rings
-    streak: Streak
-    category_runs: [u64; 3]
+    pub day: Date
+    pub status: Option<Excuse>
+    pub habits: Vec<Routine>
+    pub carried: Vec<Carry>
+    pub rings: Rings
+    pub streak: Streak
+    pub category_runs: [u64; 3]
 }
 
-fn blocked_by_carry(carried: [Carry], category: Category) -> bool {
+pub fn blocked_by_carry(carried: [Carry], category: Category) -> bool {
     carried.any(|c| !c.done && c.category == category)
 }
 
-fn missing(carried: [Carry]) -> bool { carried.any(|c| !c.done) }
+pub fn missing(carried: [Carry]) -> bool { carried.any(|c| !c.done) }
 
 pub fn checklist(day: Date) -> Checklist needs { sql.Db } fails { sql.Error } {
     let habits = routines(day)?

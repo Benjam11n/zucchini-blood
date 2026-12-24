@@ -8,10 +8,10 @@ pub fn draw_today(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     }
 }
 
-const STRIP_DAYS: u64 = 14
+priv const STRIP_DAYS: u64 = 14
 
 /// The last days as rings, newest on the right.
-fn day_strip(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+priv fn day_strip(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let days: Vec<PastDay> = [d.clone() for d in app.board.recent if d.summary.date.days < app.at.date.days]
     if days.is_empty() { return }
     days.truncate(STRIP_DAYS)
@@ -28,13 +28,13 @@ fn day_strip(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     }
 }
 
-const STRIP_BADGE: Type = Type { size: 9.28, line: 10.0, face: .Medium }
+pub const STRIP_BADGE: Type = Type { size: 9.28, line: 10.0, face: .Medium }
 
-fn strip_width(mut v: ui.View<Msg>, d: PastDay) -> f32 {
+priv fn strip_width(mut v: ui.View<Msg>, d: PastDay) -> f32 {
     16.0 + std.num.max(v.measure_text(d.summary.verdict(false).label(), STRIP_BADGE.font()) + 14.0, 48.0)
 }
 
-fn strip_day(app: App, d: PastDay, mut v: ui.View<Msg>, w: f32, p: Palette) {
+priv fn strip_day(app: App, d: PastDay, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let date = d.summary.date
     let selected = match app.past { .Some(past) => past.day.summary.date == date, .None => false }
     let ix = date.days.to_u64()
@@ -51,7 +51,7 @@ fn strip_day(app: App, d: PastDay, mut v: ui.View<Msg>, w: f32, p: Palette) {
     }
 }
 
-fn current_day(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+priv fn current_day(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let day = app.board.today
     let off = day.status.is_some()
     let daily: Vec<Routine> = [h.clone() for h in day.habits if h.frequency == .Daily && h.due(day.day)]
@@ -73,9 +73,9 @@ fn current_day(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
 }
 
 /// Whether to draw the keyboard cursor on a row.
-fn App.focused(app: App, row: Row) -> bool { !app.pointing && app.cursor is .Some(at) && at == row }
+pub fn App.focused(app: App, row: Row) -> bool { !app.pointing && app.cursor is .Some(at) && at == row }
 
-fn App.daily_row(app: App, h: Routine, off: bool) -> DailyRow {
+priv fn App.daily_row(app: App, h: Routine, off: bool) -> DailyRow {
     let run = Streak { current: h.streak(off), best: std.num.max(h.best, h.streak(off)), freezes: 0 }
     DailyRow {
         name: h.name.clone()
@@ -90,7 +90,7 @@ fn App.daily_row(app: App, h: Routine, off: bool) -> DailyRow {
     }
 }
 
-fn App.period_row(app: App, h: Routine) -> PeriodRow {
+priv fn App.period_row(app: App, h: Routine) -> PeriodRow {
     PeriodRow {
         habit: h.id
         name: h.name.clone()
@@ -104,7 +104,7 @@ fn App.period_row(app: App, h: Routine) -> PeriodRow {
     }
 }
 
-fn carried_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+priv fn carried_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let carried = app.board.today.carried
     let head = ListHead {
         title: "Carried over"
@@ -130,7 +130,7 @@ fn carried_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
 }
 
 /// The weekly and monthly habits and focus goals of the periods that contain `day`.
-fn period_card(
+priv fn period_card(
     mut v: ui.View<Msg>,
     day: Date,
     rows: [PeriodRow],
@@ -151,7 +151,7 @@ fn period_card(
     }
 }
 
-fn period_rows(
+priv fn period_rows(
     mut v: ui.View<Msg>,
     f: Frequency,
     day: Date,
@@ -174,14 +174,14 @@ fn period_rows(
     }
 }
 
-fn repeats(rows: [PeriodRow], goals: [GoalProgress], f: Frequency) -> bool {
+priv fn repeats(rows: [PeriodRow], goals: [GoalProgress], f: Frequency) -> bool {
     count_if(rows, |r| r.frequency == f) + count_if(goals, |g| g.goal.frequency == f) > 0
 }
 
 /// "Tue 22 Dec"
-fn short_day(d: Date) -> str { d.label("%a %e %b") }
+priv fn short_day(d: Date) -> str { d.label("%a %e %b") }
 
-fn past_day(app: App, past: DayDetail, mut v: ui.View<Msg>, w: f32, p: Palette) {
+priv fn past_day(app: App, past: DayDetail, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let day = past.day.summary.date
     v.col("past", ui.Box { gap: 16.0 }) { mut v =>
         v.row("head", ui.Box { justify: .SpaceBetween, align: .Center }) { mut v =>

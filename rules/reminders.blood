@@ -1,7 +1,7 @@
 namespace zucchini
 
 /// The last reminder of the day comes an hour before midnight, even with reminders off.
-const LAST_HOUR: i64 = 1380
+priv const LAST_HOUR: i64 = 1380
 
 @derive(Copy, Eq)
 pub enum Reminder { Daily, CatchUp, LastHour, Missed, Snoozed }
@@ -9,10 +9,10 @@ pub enum Reminder { Daily, CatchUp, LastHour, Missed, Snoozed }
 /// The day each kind of reminder was last sent.
 @derive(Copy, Eq)
 pub struct ReminderLog {
-    reminded: Option<Date> = .None
-    warned: Option<Date> = .None
-    missed: Option<Date> = .None
-    snoozed_until: Option<i64> = .None
+    pub reminded: Option<Date> = .None
+    pub warned: Option<Date> = .None
+    pub missed: Option<Date> = .None
+    pub snoozed_until: Option<i64> = .None
 }
 
 pub fn Reminder.notice(r: Reminder, snooze: i64) -> Notice {
@@ -43,11 +43,11 @@ pub fn closing_today(habits: [Routine], day: Date) -> bool {
     habits.any(|h| h.due(day) && !h.done() && period(h.frequency, day).end == day)
 }
 
-fn ReminderLog.quiet(log: ReminderLog, at: Moment) -> bool {
+priv fn ReminderLog.quiet(log: ReminderLog, at: Moment) -> bool {
     log.reminded == .Some(at.date) || (log.snoozed_until ?? 0) > at.ms
 }
 
-fn ReminderLog.snooze_over(log: ReminderLog, at: Moment) -> bool { log.snoozed_until is .Some(t) && t <= at.ms }
+priv fn ReminderLog.snooze_over(log: ReminderLog, at: Moment) -> bool { log.snoozed_until is .Some(t) && t <= at.ms }
 
 /// What the app owes for the time it was closed, asleep or set up differently.
 pub fn catch_up(log: ReminderLog, s: Settings, at: Moment) -> Option<Reminder> {
@@ -58,7 +58,7 @@ pub fn catch_up(log: ReminderLog, s: Settings, at: Moment) -> Option<Reminder> {
     if log.warned != .Some(at.date) { .Some(.LastHour) } else { .None }
 }
 
-fn crossed(minute: i64, last: Moment, at: Moment) -> bool {
+pub fn crossed(minute: i64, last: Moment, at: Moment) -> bool {
     at.minute >= minute && (last.date.days < at.date.days || last.minute < minute)
 }
 
@@ -79,14 +79,14 @@ pub fn ReminderLog.sent(log: ReminderLog, r: Reminder, day: Date) -> ReminderLog
 }
 
 @derive(Copy, sql.Row)
-struct StoredLog {
+priv struct StoredLog {
     pub reminded: Option<Stamp>
     pub warned: Option<Stamp>
     pub missed: Option<Stamp>
     pub snoozed: Option<Stamp>
 }
 
-fn local_day(s: Option<Stamp>) -> Option<Date> needs { std.sys.Clock } fails { std.sys.IoError } {
+priv fn local_day(s: Option<Stamp>) -> Option<Date> needs { std.sys.Clock } fails { std.sys.IoError } {
     if s is .Some(at) { .Some(local(at.ms)?.date) } else { .None }
 }
 

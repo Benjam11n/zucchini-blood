@@ -1,30 +1,30 @@
 namespace zucchini
 
-const ROW_TEXT: Type = Type { size: 14.0, line: 19.25 }
+priv const ROW_TEXT: Type = Type { size: 14.0, line: 19.25 }
 
 /// A daily habit or a habit carried over from yesterday.
-struct DailyRow {
-    name: str
-    color: u32
-    done: bool
-    streak: Option<Streak> = .None
-    disabled: bool = false
-    focused: bool = false
+pub struct DailyRow {
+    pub name: str
+    pub color: u32
+    pub done: bool
+    pub streak: Option<Streak> = .None
+    pub disabled: bool = false
+    pub focused: bool = false
     /// The row as the app knows it, if the pointer or the arrow keys matter to it.
-    at: Option<Row> = .None
+    pub at: Option<Row> = .None
     /// Whether the app knows that the pointer is on it.
-    pointed: bool = false
+    pub pointed: bool = false
     /// Without it, the row only shows what happened.
-    press: Option<Msg> = .None
+    pub press: Option<Msg> = .None
 }
 
-fn DailyRow.draw(row: DailyRow, mut v: ui.View<Msg>, key: str, w: f32, p: Palette) {
+pub fn DailyRow.draw(row: DailyRow, mut v: ui.View<Msg>, key: str, w: f32, p: Palette) {
     row.draw_with(mut v, key, w, 0.0, p) { mut _v => }
 }
 
 /// Draws the row with buttons at its end that are `side` points wide.
 @inline
-fn DailyRow.draw_with(
+priv fn DailyRow.draw_with(
     row: DailyRow,
     mut v: ui.View<Msg>,
     key: str,
@@ -63,7 +63,7 @@ fn DailyRow.draw_with(
 }
 
 /// Tells the app when the pointer enters or leaves the row just drawn.
-fn track_pointer(mut v: ui.View<Msg>, row: Row, known: bool) {
+priv fn track_pointer(mut v: ui.View<Msg>, row: Row, known: bool) {
     v.on_input { move ev => match ev.kind {
         .Move if !known => .Send(.Hover(.Some(row)))
         .Leave => .Send(.Hover(.None))
@@ -71,7 +71,7 @@ fn track_pointer(mut v: ui.View<Msg>, row: Row, known: bool) {
     } }
 }
 
-fn check_mark(mut v: ui.View<Msg>, done: bool, color: u32) {
+priv fn check_mark(mut v: ui.View<Msg>, done: bool, color: u32) {
     let style = v.style(ui.Style {
         bg: if done { .Some(ink(color)) } else { .None }
         border: .Some(ink(color))
@@ -84,7 +84,7 @@ fn check_mark(mut v: ui.View<Msg>, done: bool, color: u32) {
 }
 
 /// Lines of text with a line through them when `crossed`.
-fn crossable(mut v: ui.View<Msg>, key: str, lines: [str], crossed: bool, look: ui.Style, strike: u32) {
+priv fn crossable(mut v: ui.View<Msg>, key: str, lines: [str], crossed: bool, look: ui.Style, strike: u32) {
     let style = v.style(look)
     v.col(key, ui.Box { align: .Start }) { mut v =>
         for i in 0..lines.len() {
@@ -97,25 +97,25 @@ fn crossable(mut v: ui.View<Msg>, key: str, lines: [str], crossed: bool, look: u
 }
 
 /// Draws the line through a text that is about to be drawn in the group just opened.
-fn cross_out(mut v: ui.View<Msg>, text: str, t: Type, color: u32) {
+priv fn cross_out(mut v: ui.View<Msg>, text: str, t: Type, color: u32) {
     let at = ui.Rect.new(0.0, t.line / 2.0 - 0.5, v.measure_text(text, t.font()), 1.0)
     let _ = v.paint_rect(ui.PaintRect { at, fill: ink(color) })
 }
 
 /// A weekly or monthly habit, done a number of times per period.
-struct PeriodRow {
-    habit: i64
-    name: str
-    category: Category
-    frequency: Frequency
-    count: u64
-    target: u64
-    focused: bool = false
-    pointed: bool = false
-    editable: bool = false
+pub struct PeriodRow {
+    pub habit: i64
+    pub name: str
+    pub category: Category
+    pub frequency: Frequency
+    pub count: u64
+    pub target: u64
+    pub focused: bool = false
+    pub pointed: bool = false
+    pub editable: bool = false
 }
 
-fn PeriodRow.draw(row: PeriodRow, mut v: ui.View<Msg>, key: str, w: f32, s: Settings, p: Palette) {
+pub fn PeriodRow.draw(row: PeriodRow, mut v: ui.View<Msg>, key: str, w: f32, s: Settings, p: Palette) {
     let done = row.count >= row.target
     let look = s.style(row.category)
     let live = row.editable && !done
@@ -150,7 +150,7 @@ fn PeriodRow.draw(row: PeriodRow, mut v: ui.View<Msg>, key: str, w: f32, s: Sett
     if row.editable { track_pointer(mut v, .Habit(row.habit), row.pointed) }
 }
 
-fn step_button(mut v: ui.View<Msg>, row: PeriodRow, done: bool, color: u32, p: Palette) {
+priv fn step_button(mut v: ui.View<Msg>, row: PeriodRow, done: bool, color: u32, p: Palette) {
     let name = "Increase progress for ${row.name}"
     let more: Msg = .Do(.Progress { habit: row.habit, delta: 1 })
     if done {
@@ -166,7 +166,7 @@ fn step_button(mut v: ui.View<Msg>, row: PeriodRow, done: bool, color: u32, p: P
 }
 
 /// A short bar and "2 / 5".
-fn goal_progress(mut v: ui.View<Msg>, count: u64, target: u64, unit: str, color: u32, p: Palette) {
+priv fn goal_progress(mut v: ui.View<Msg>, count: u64, target: u64, unit: str, color: u32, p: Palette) {
     v.row("progress", ui.Box { w: .Hug, gap: 8.0, align: .Center }) { mut v =>
         let share = std.num.min(count.to_f32() / target.to_f32(), 1.0)
         bar(mut v, "bar", 48.0, 4.0, share, color, p.mix(p.muted, 0.4))
@@ -177,7 +177,7 @@ fn goal_progress(mut v: ui.View<Msg>, count: u64, target: u64, unit: str, color:
     }
 }
 
-fn focus_goal_row(mut v: ui.View<Msg>, key: str, g: GoalProgress, p: Palette) {
+pub fn focus_goal_row(mut v: ui.View<Msg>, key: str, g: GoalProgress, p: Palette) {
     let color = if g.done() { p.mix(p.muted_text, 0.65) } else { p.primary }
     v.row(key, ui.Box { h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
         glyph(mut v, "icon", .Timer, 14.0, color)

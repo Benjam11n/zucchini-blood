@@ -1,6 +1,6 @@
 namespace zucchini
 
-fn draw_settings(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+pub fn draw_settings(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     v.col("settings", ui.Box { gap: 32.0 }) { mut v =>
         let at = app.prefs.tab
         tabs(mut v, "tabs", [
@@ -27,11 +27,11 @@ fn draw_settings(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     }
 }
 
-struct SettingsAction { label: str, look: Look, msg: Msg }
+pub struct SettingsAction { pub label: str, pub look: Look, pub msg: Msg }
 
 /// A card of settings with its title, a button under it and what it is for.
 @inline
-fn settings_card(
+pub fn settings_card(
     mut v: ui.View<Msg>,
     icon: Icon,
     title: str,
@@ -54,7 +54,7 @@ fn settings_card(
     }
 }
 
-fn reminder_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+priv fn reminder_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let s = app.settings
     let inner = w - CARD_PAD * 2.0
     settings_card(mut v, .Bell, "Reminders", "Configure daily reminders.", .None, p) { mut v, p =>
@@ -96,7 +96,7 @@ fn reminder_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
 }
 
 /// A box for a setting that is a whole number.
-fn number_box(app: App, mut v: ui.View<Msg>, name: str, place: Box, wrong: bool, p: Palette) {
+pub fn number_box(app: App, mut v: ui.View<Msg>, name: str, place: Box, wrong: bool, p: Palette) {
     let style = ui.Style { text_align: .Some(.Center), pad: field_pad(BODY, 11.0, 32.0), ..p.input_style(BODY, wrong) }
     let shape = ui.FieldSpec { w: .Fixed { pt: 80.0 }, h: .Fixed { pt: 32.0 }, style: v.style(style) }
     v.field("number", "", app.text(place), shape) { move text => .Type(Typing { place, text: digits(text, 3) }) }
@@ -105,7 +105,7 @@ fn number_box(app: App, mut v: ui.View<Msg>, name: str, place: Box, wrong: bool,
 }
 
 /// A box for a time of day, such as "08:30 PM".
-fn time_box(app: App, mut v: ui.View<Msg>, name: str, place: Box, p: Palette) {
+priv fn time_box(app: App, mut v: ui.View<Msg>, name: str, place: Box, p: Palette) {
     let style = ui.Style { pad: field_pad(BODY, 11.0, 32.0), ..p.input_style(BODY.cut(.RegularFigures)) }
     v.stack("time", ui.Box { w: .Fixed { pt: 118.0 }, h: .Fixed { pt: 32.0 } }) { mut v =>
         let shape = ui.FieldSpec { h: .Fixed { pt: 32.0 }, style: v.style(style) }
@@ -118,13 +118,13 @@ fn time_box(app: App, mut v: ui.View<Msg>, name: str, place: Box, p: Palette) {
     }
 }
 
-fn manage_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+priv fn manage_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     settings_card(mut v, .ListTodo, "Manage habits", "Create, edit, and reorder your habits.", .None, p) { mut v, p =>
         habit_manager(app, mut v, w - CARD_PAD * 2.0, p)
     }
 }
 
-fn quota_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+priv fn quota_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     settings_card(mut v, .Timer, "Focus quota", "Set weekly and monthly focus targets.", .None, p) { mut v, p =>
         v.row("goals", ui.Box { gap: 16.0 }) { mut v =>
             quota_form(app, mut v, .Weekly, app.prefs.weekly, p)
@@ -137,12 +137,12 @@ fn quota_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     }
 }
 
-fn App.quota(app: App, f: Frequency) -> Option<GoalProgress> {
+priv fn App.quota(app: App, f: Frequency) -> Option<GoalProgress> {
     for g in app.board.goals { if g.goal.frequency == f { return .Some(g) } }
     .None
 }
 
-fn quota_form(app: App, mut v: ui.View<Msg>, f: Frequency, typed: Option<str>, p: Palette) {
+priv fn quota_form(app: App, mut v: ui.View<Msg>, f: Frequency, typed: Option<str>, p: Palette) {
     let goal = app.quota(f)
     let set = match goal { .Some(g) => "${g.goal.target}", .None => "" }
     let text = typed ?? set
@@ -166,7 +166,7 @@ fn quota_form(app: App, mut v: ui.View<Msg>, f: Frequency, typed: Option<str>, p
     }
 }
 
-fn appearance_card(app: App, mut v: ui.View<Msg>, p: Palette) {
+priv fn appearance_card(app: App, mut v: ui.View<Msg>, p: Palette) {
     settings_card(mut v, .Palette, "Appearance", "Choose how Zucchini looks on this device.", .None, p) { mut v, p =>
         v.row("themes", ui.Box { gap: 12.0 }) { mut v =>
             for (theme, icon) in [(Theme.Light, Icon.SunMedium), (.Dark, .MoonStar), (.System, .Monitor)] {
@@ -189,7 +189,7 @@ fn appearance_card(app: App, mut v: ui.View<Msg>, p: Palette) {
 }
 
 /// The state of saving the settings, over the bottom right of the page.
-fn save_status(app: App, mut v: ui.View<Msg>, p: Palette) {
+pub fn save_status(app: App, mut v: ui.View<Msg>, p: Palette) {
     let bad = !app.settings.problems().is_empty()
     let (text, fill, border, color) = if app.prefs.failed {
         ("Could not save settings. Your changes are still on screen.", p.mix(p.destructive, 0.2), Option<u32>.None, p.destructive)

@@ -1,6 +1,6 @@
 namespace zucchini
 
-fn pomodoro_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+pub fn pomodoro_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let note = "Adjust timer lengths and review global keyboard shortcuts."
     settings_card(mut v, .TimerReset, "Pomodoro", note, .None, p) { mut v, p =>
         let inner = w - CARD_PAD * 2.0
@@ -14,7 +14,7 @@ fn pomodoro_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
 }
 
 /// The lengths of a Pomodoro set and the shortcuts of the timer.
-fn pomodoro_fields(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+pub fn pomodoro_fields(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     v.col("fields", ui.Box { gap: 4.0 }) { mut v =>
         length_row(app, mut v, .Focus, "Default duration for each focus session in the set.", w, p)
         length_row(app, mut v, .ShortRest, "Duration for the standard break between focus sessions.", w, p)
@@ -29,7 +29,7 @@ fn pomodoro_fields(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     }
 }
 
-fn length_row(app: App, mut v: ui.View<Msg>, which: Length, note: str, w: f32, p: Palette) {
+priv fn length_row(app: App, mut v: ui.View<Msg>, which: Length, note: str, w: f32, p: Palette) {
     let field: Field = match which { .Focus => .Focus, .ShortRest => .ShortRest, .LongRest => .LongRest }
     setting_row(mut v, which.label(), which.label(), note, app.problem(field), 148.0, w, p) { mut v =>
         duration_input(app, mut v, "length", which, BODY, 64.0, 8.0, false, p)
@@ -38,9 +38,9 @@ fn length_row(app: App, mut v: ui.View<Msg>, which: Length, note: str, w: f32, p
 
 /// What a global shortcut does to the timer: start and pause it, or reset it.
 @derive(Copy, Eq)
-enum ShortcutUse { Toggle, Reset }
+priv enum ShortcutUse { Toggle, Reset }
 
-fn shortcut_row(app: App, mut v: ui.View<Msg>, does: ShortcutUse, w: f32, p: Palette) {
+priv fn shortcut_row(app: App, mut v: ui.View<Msg>, does: ShortcutUse, w: f32, p: Palette) {
     let s = app.settings
     let first = Settings {}.shortcut(does)
     let text = s.shortcut(does)
@@ -57,11 +57,11 @@ fn shortcut_row(app: App, mut v: ui.View<Msg>, does: ShortcutUse, w: f32, p: Pal
     }
 }
 
-fn Settings.shortcut(s: Settings, does: ShortcutUse) -> str {
+priv fn Settings.shortcut(s: Settings, does: ShortcutUse) -> str {
     match does { .Toggle => s.toggle_shortcut.clone(), .Reset => s.reset_shortcut.clone() }
 }
 
-fn Settings.with_shortcut(s: Settings, does: ShortcutUse, text: str) -> Settings {
+priv fn Settings.with_shortcut(s: Settings, does: ShortcutUse, text: str) -> Settings {
     match does {
         .Toggle => Settings { toggle_shortcut: text.clone(), ..s.clone() }
         .Reset => Settings { reset_shortcut: text.clone(), ..s.clone() }

@@ -1,7 +1,7 @@
 namespace zucchini
 
 /// Where habits are added, changed and put in order.
-fn habit_manager(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+pub fn habit_manager(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let habits = app.board.today.habits
     v.col("manager", ui.Box { gap: 16.0 }) { mut v =>
         new_habit_form(app, mut v, w, p)
@@ -24,9 +24,9 @@ fn habit_manager(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     }
 }
 
-const MANAGED_PITCH: f32 = 54.0
+priv const MANAGED_PITCH: f32 = 54.0
 
-fn managed_habit(app: App, mut v: ui.View<Msg>, section: [Routine], i: u64, w: f32, p: Palette) {
+priv fn managed_habit(app: App, mut v: ui.View<Msg>, section: [Routine], i: u64, w: f32, p: Palette) {
     let h = section[i]
     let open = app.editor.open == .Some(h.id)
     let mark = drop_mark(app.editor.drag, section, i)
@@ -69,10 +69,10 @@ fn managed_habit(app: App, mut v: ui.View<Msg>, section: [Routine], i: u64, w: f
 }
 
 @derive(Copy, Eq)
-enum RowEdge { Top, Bottom }
+priv enum RowEdge { Top, Bottom }
 
 /// The edge of row `i` where the dragged habit lands when it is let go, if it is that row's.
-fn drop_mark(drag: Option<Drag>, section: [Routine], i: u64) -> Option<RowEdge> {
+priv fn drop_mark(drag: Option<Drag>, section: [Routine], i: u64) -> Option<RowEdge> {
     let .Some(held) = drag else { return .None }
     let .Some(at) = section.find_index(|h| h.id == held.habit) else { return .None }
     let to = std.num.clamp(at.to_i64() + held.by, 0i64, section.len().to_i64() - 1)
@@ -81,7 +81,7 @@ fn drop_mark(drag: Option<Drag>, section: [Routine], i: u64) -> Option<RowEdge> 
 }
 
 /// The part of a habit's row that opens its details.
-fn habit_line(app: App, mut v: ui.View<Msg>, h: Routine, open: bool, alpha: f32, p: Palette) {
+priv fn habit_line(app: App, mut v: ui.View<Msg>, h: Routine, open: bool, alpha: f32, p: Palette) {
     let look = app.settings.style(h.category)
     let hover = v.style(ui.Style { radius: 16.0, pad: ui.Insets.xy(12.0, 0.0), hover_bg: .Some(ink(p.mix(p.muted, 0.25))) })
     v.row("open", ui.Box { style: hover, h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
@@ -95,7 +95,7 @@ fn habit_line(app: App, mut v: ui.View<Msg>, h: Routine, open: bool, alpha: f32,
     }
 }
 
-fn order_buttons(mut v: ui.View<Msg>, section: [Routine], i: u64, p: Palette) {
+priv fn order_buttons(mut v: ui.View<Msg>, section: [Routine], i: u64, p: Palette) {
     let h = section[i]
     let look = Look { variant: .Ghost, size: .Small, glyph: .Some(14.0) }
     icon_button(mut v, "drag", "Drag to reorder ${h.name}", Look { icon: .Some(.GripVertical), ..look }, p, .Settle)

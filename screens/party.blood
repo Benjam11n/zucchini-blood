@@ -1,9 +1,9 @@
 namespace zucchini
 
-const PARTY_PIECES: u64 = 28
+priv const PARTY_PIECES: u64 = 28
 
 /// Confetti and the mascot, for a day that is complete.
-fn draw_party(app: App, party: Party, mut v: ui.View<Msg>, p: Palette) {
+pub fn draw_party(app: App, party: Party, mut v: ui.View<Msg>, p: Palette) {
     let size = v.vp()
     let s = app.settings
     let colors: [u32; 4] = [s.style(.Fitness).color, p.secondary, s.style(.Productivity).color, s.style(.Nutrition).color]

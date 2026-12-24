@@ -3,10 +3,10 @@ namespace zucchini
 pub const WIDGET_WIDTH: f32 = 188.0
 pub const WIDGET_HEIGHT: f32 = 48.0
 
-const WIDGET_TAG: Type = Type { size: 11.2, line: 16.0, face: .BoldWide }
+priv const WIDGET_TAG: Type = Type { size: 11.2, line: 16.0, face: .BoldWide }
 
 /// How wide the name of a break is, with the space around it.
-fn Rest.width(kind: Rest) -> f32 { match kind { .Short => 107.0, .Long => 101.0 } }
+priv fn Rest.width(kind: Rest) -> f32 { match kind { .Short => 107.0, .Long => 101.0 } }
 
 /// The widget grows with what there is to press.
 pub fn widget_size(t: Timer) -> ui.app.Size {
@@ -43,7 +43,7 @@ pub fn draw_widget(app: App, mut v: ui.View<Msg>) {
     v.on_drag { e => if e.kind is .Move { .Some(.MoveWidget { dx: e.dx, dy: e.dy }) } else { .None } }
 }
 
-fn widget_buttons(mut v: ui.View<Msg>, t: Timer, rest: Option<Rest>, p: Palette) {
+priv fn widget_buttons(mut v: ui.View<Msg>, t: Timer, rest: Option<Rest>, p: Palette) {
     let style = v.style(framed(p.muted, p.border, 16.0, ui.Insets.all(5.0)))
     let p = p.on(p.muted)
     v.row("buttons", ui.Box { style, w: .Hug, h: .Fixed { pt: 34.0 }, gap: 4.0, align: .Center }) { mut v =>
@@ -60,6 +60,6 @@ fn widget_buttons(mut v: ui.View<Msg>, t: Timer, rest: Option<Rest>, p: Palette)
     }
 }
 
-fn widget_button(mut v: ui.View<Msg>, key: str, name: str, variant: Variant, icon: Icon, p: Palette, move msg: Msg) {
+priv fn widget_button(mut v: ui.View<Msg>, key: str, name: str, variant: Variant, icon: Icon, p: Palette, move msg: Msg) {
     icon_button(mut v, key, name, Look { variant, size: .Tiny, glyph: .Some(14.0), icon: .Some(icon) }, p, move msg)
 }

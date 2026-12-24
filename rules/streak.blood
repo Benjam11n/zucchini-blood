@@ -2,9 +2,9 @@ namespace zucchini
 
 @derive(Copy, Eq)
 pub struct Streak {
-    current: u64 = 0
-    best: u64 = 0
-    freezes: u64 = 0
+    pub current: u64 = 0
+    pub best: u64 = 0
+    pub freezes: u64 = 0
 }
 
 @derive(Copy, Eq)
@@ -12,8 +12,8 @@ pub enum Day { Complete, Missed, Rest, Sick, Rescheduled }
 
 @derive(Copy)
 pub struct Settlement {
-    streak: Streak
-    spent_freeze: bool = false
+    pub streak: Streak
+    pub spent_freeze: bool = false
 }
 
 /// A miss without an active streak also loses the saved freezes.

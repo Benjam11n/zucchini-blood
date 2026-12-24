@@ -56,4 +56,4 @@ pub fn spot(mut c: ui.canvas.Ctx, at: ui.canvas.Pt, radius: f32, color: u32, fil
     }
 }
 
-const TAU: f32 = 6.2831855
+pub const TAU: f32 = 6.2831855

@@ -47,14 +47,14 @@ pub fn focus_minutes(seconds: i64) -> i64 {
 pub enum Part { Focus, Partial, Pause, Break }
 
 @derive(Copy)
-pub struct Segment { part: Part, start: i64, minutes: i64 }
+pub struct Segment { pub part: Part, pub start: i64, pub minutes: i64 }
 
 /// The sessions that belong to one run of the timer, in start order.
 pub struct FocusRun {
-    entries: Vec<Session>
-    segments: Vec<Segment>
+    pub entries: Vec<Session>
+    pub segments: Vec<Segment>
     /// Minutes from the first start to the last end, at least 1.
-    span: i64
+    pub span: i64
 }
 
 pub fn FocusRun.count(r: FocusRun, part: Part) -> i64 {
@@ -67,10 +67,10 @@ pub fn FocusRun.seconds(r: FocusRun) -> i64 {
 
 pub fn FocusRun.last(r: FocusRun) -> i64 { r.entries[r.entries.len() - 1].ended.ms }
 
-const MINUTE: i64 = 60_000
+pub const MINUTE: i64 = 60_000
 
 /// A break shows as soon as it starts, before the next session is saved.
-fn open_break(s: Session, t: Timer, now: i64) -> i64 {
+priv fn open_break(s: Session, t: Timer, now: i64) -> i64 {
     let end = 0i64
     if t.finished is .Some(f) && f.set == s.set { end = f.at }
     else if t.running() {
@@ -83,7 +83,7 @@ fn open_break(s: Session, t: Timer, now: i64) -> i64 {
     std.num.max(end, s.ended.ms)
 }
 
-fn FocusRun.build(move entries: Vec<Session>, t: Timer, now: i64) -> FocusRun {
+priv fn FocusRun.build(move entries: Vec<Session>, t: Timer, now: i64) -> FocusRun {
     let first = entries[0].started.ms
     let last = first
     let segments: Vec<Segment> = []

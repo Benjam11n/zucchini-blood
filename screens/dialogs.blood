@@ -1,7 +1,7 @@
 namespace zucchini
 
 /// The dialog that is open, over everything else.
-fn draw_dialog(app: App, mut v: ui.View<Msg>, p: Palette) {
+pub fn draw_dialog(app: App, mut v: ui.View<Msg>, p: Palette) {
     let .Some(open) = app.dialog else { return }
     let w = std.num.min(v.vp().w * 0.92, 720.0) - 50.0
     match open {

@@ -1,10 +1,10 @@
 namespace zucchini
 
-const PARTY_TIME: i64 = 2200
-const ADDED_TIME: i64 = 2200
+priv const PARTY_TIME: i64 = 2200
+priv const ADDED_TIME: i64 = 2200
 
 /// Makes a change and shows its result.
-fn App.run(mut app: App, move command: Command) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock }
+pub fn App.run(mut app: App, move command: Command) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock }
     fails { sql.Error, std.sys.IoError } {
     app.menu = .None
     app.point_at(command)
@@ -15,7 +15,7 @@ fn App.run(mut app: App, move command: Command) needs { sql.Db, Mac, std.sys.Fs,
 }
 
 /// Reads the day again, and tells the user when they got further with it.
-fn App.refresh(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+pub fn App.refresh(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
     let before = app.board.today.rings.total().done
     app.board = board(app.at.date)?
     match milestone(before, app.board.today.rings.total()) {
@@ -30,7 +30,7 @@ fn App.refresh(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fa
 }
 
 /// The arrow keys go on from the row that was clicked.
-fn App.point_at(mut app: App, command: Command) {
+priv fn App.point_at(mut app: App, command: Command) {
     let row: Row = match command {
         .ToggleHabit(id) | .Progress { habit: id, .. } => .Habit(id)
         .ToggleCarry { habit, source } => .Carry { habit, source }
@@ -40,7 +40,7 @@ fn App.point_at(mut app: App, command: Command) {
     app.cursor = .Some(row)
 }
 
-fn App.act_on_row(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+pub fn App.act_on_row(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
     let .Some(row) = app.cursor else { return }
     match row {
         .Carry { habit, source } => app.run(.ToggleCarry { habit, source })?
@@ -51,13 +51,13 @@ fn App.act_on_row(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock }
     }
 }
 
-fn App.subtract_on_row(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+pub fn App.subtract_on_row(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
     let .Some(.Habit(id)) = app.cursor else { return }
     let .Some(h) = app.board.habit(id) else { return }
     if h.frequency != .Daily && h.count > 0 { app.run(.Progress { habit: id, delta: -1 })? }
 }
 
-fn App.add_habit(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+pub fn App.add_habit(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
     let form = app.editor.draft.clone()
     if !valid_name(form.name, HABIT_NAME) { return }
     app.run(.CreateHabit(form.clone()))?
@@ -65,7 +65,7 @@ fn App.add_habit(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } 
     app.editor.added = .Some((form.name.trim().clone(), app.at.ms + ADDED_TIME))
 }
 
-fn App.sort_habits(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+pub fn App.sort_habits(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
     let before: Vec<i64> = [h.id for h in app.board.today.habits]
     let after = sorted_by_category(app.board.today.habits)
     if after == before { return }

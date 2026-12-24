@@ -1,14 +1,14 @@
 namespace zucchini
 
 pub struct DialogHead {
-    title: str
-    note: str = ""
+    pub title: str
+    pub note: str = ""
     /// The most points it is wide.
-    widest: f32 = 720.0
+    pub widest: f32 = 720.0
     /// Between the title and what is under it.
-    gap: f32 = 0.0
+    pub gap: f32 = 0.0
     /// On both sides and at the bottom.
-    pad: f32 = 24.0
+    pub pad: f32 = 24.0
 }
 
 /// A window over the page. The rest of the app does not react until it closes.

@@ -1,7 +1,7 @@
 namespace zucchini
 
 /// The messages in the corner of the window.
-fn draw_toasts(app: App, mut v: ui.View<Msg>, p: Palette) {
+pub fn draw_toasts(app: App, mut v: ui.View<Msg>, p: Palette) {
     if app.toasts.is_empty() { return }
     v.col("toasts", ui.Box { h: .Fill, gap: 8.0, justify: .End, pad: ui.Insets.all(16.0) }) { mut v =>
         for i in 0..app.toasts.len() {

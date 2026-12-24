@@ -1,7 +1,7 @@
 namespace zucchini
 
 /// The Insights page: how the last weeks went, in numbers and patterns.
-fn draw_insights(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+pub fn draw_insights(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let .Some(all) = app.insights else { return }
     if all.empty { return no_insights(all.range, mut v, p) }
     let wide = v.vp().w >= 1024.0
@@ -36,9 +36,9 @@ fn draw_insights(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     }
 }
 
-fn range_label(range: i64) -> str { if range == 365 { "Last year" } else { "Last $range days" } }
+priv fn range_label(range: i64) -> str { if range == 365 { "Last year" } else { "Last $range days" } }
 
-fn insights_head(range: i64, end: Date, mut v: ui.View<Msg>, p: Palette) {
+priv fn insights_head(range: i64, end: Date, mut v: ui.View<Msg>, p: Palette) {
     v.row("head", ui.Box { align: .End, justify: .SpaceBetween, gap: 12.0 }) { mut v =>
         v.col("titles", ui.Box { w: .Hug, gap: 2.0 }) { mut v =>
             line(mut v, "title", "Insights", PAGE_TITLE, p.foreground)
@@ -49,7 +49,7 @@ fn insights_head(range: i64, end: Date, mut v: ui.View<Msg>, p: Palette) {
 }
 
 /// The choice of how many days the page is about, and a button to read them again.
-fn range_buttons(range: i64, mut v: ui.View<Msg>, p: Palette) {
+priv fn range_buttons(range: i64, mut v: ui.View<Msg>, p: Palette) {
     let fill = p.mix(p.muted, 0.3)
     let style = v.style(framed(fill, p.border, 16.0, ui.Insets.all(3.0)))
     v.row("choice", ui.Box { w: .Hug, gap: 8.0, align: .Center }) { mut v =>
@@ -64,7 +64,7 @@ fn range_buttons(range: i64, mut v: ui.View<Msg>, p: Palette) {
     }
 }
 
-fn no_insights(range: i64, mut v: ui.View<Msg>, p: Palette) {
+priv fn no_insights(range: i64, mut v: ui.View<Msg>, p: Palette) {
     let (shape, p) = card(mut v, p, 12.0)
     v.col("empty", ui.Box { align: .Center, ..shape }) { mut v =>
         v.spacer("above", .Fill, .Fixed { pt: 28.0 })
@@ -80,7 +80,7 @@ fn no_insights(range: i64, mut v: ui.View<Msg>, p: Palette) {
 }
 
 /// An icon in a round tint, for pages without anything to show.
-fn icon_disc(mut v: ui.View<Msg>, icon: Icon, p: Palette) {
+priv fn icon_disc(mut v: ui.View<Msg>, icon: Icon, p: Palette) {
     let side: ui.Sizing = .Fixed { pt: 48.0 }
     let style = v.style(ui.Style { bg: .Some(ink(p.mix(p.primary, 0.1))), radius: 24.0 })
     v.row("disc", ui.Box { style, w: side, h: side, align: .Center, justify: .Center }) { mut v =>
@@ -89,11 +89,11 @@ fn icon_disc(mut v: ui.View<Msg>, icon: Icon, p: Palette) {
 }
 
 /// What the head of a card with a chart says.
-struct ChartHead { icon: Option<Icon> = .None, title: str, note: str, about: str = "" }
+priv struct ChartHead { pub icon: Option<Icon> = .None, pub title: str, pub note: str, pub about: str = "" }
 
 /// A card with a chart in it, as tall as the row it is in and at least `least` points.
 @inline
-fn chart_card(mut v: ui.View<Msg>, key: str, head: ChartHead, least: f32, p: Palette, body: |mut ui.View<Msg>, Palette| -> ()) {
+priv fn chart_card(mut v: ui.View<Msg>, key: str, head: ChartHead, least: f32, p: Palette, body: |mut ui.View<Msg>, Palette| -> ()) {
     let (shape, p) = card(mut v, p)
     v.col(key, ui.Box { min_h: least, ..shape }) { mut v =>
         // The line of a title with an icon is taller, and its card has more room under the head.
@@ -116,7 +116,7 @@ fn chart_card(mut v: ui.View<Msg>, key: str, head: ChartHead, least: f32, p: Pal
     }
 }
 
-fn summary_card(all: Insights, mut v: ui.View<Msg>, w: f32, wide: bool, p: Palette) {
+priv fn summary_card(all: Insights, mut v: ui.View<Msg>, w: f32, wide: bool, p: Palette) {
     let (shape, p) = card(mut v, p)
     let columns: u64 = if wide { 4 } else { 2 }
     let cells = [
@@ -150,12 +150,12 @@ fn summary_card(all: Insights, mut v: ui.View<Msg>, w: f32, wide: bool, p: Palet
 }
 
 /// "45m", "2h", "2h 5m".
-fn spent(minutes: i64) -> str {
+priv fn spent(minutes: i64) -> str {
     let (h, m) = (minutes / 60, minutes % 60)
     if h == 0 { "${m}m" } else if m == 0 { "${h}h" } else { "${h}h ${m}m" }
 }
 
-fn summary_metric(mut v: ui.View<Msg>, label: str, value: str, note: str, p: Palette) {
+priv fn summary_metric(mut v: ui.View<Msg>, label: str, value: str, note: str, p: Palette) {
     v.col("text", ui.Box { gap: 2.0 }) { mut v =>
         v.row("value", ui.Box { gap: 6.0, align: .Baseline }) { mut v =>
             line(mut v, "number", value, Type { size: 24.0, line: 32.0, face: .BoldMetric }, p.foreground)
@@ -165,13 +165,13 @@ fn summary_metric(mut v: ui.View<Msg>, label: str, value: str, note: str, p: Pal
     }
 }
 
-fn percents(points: [i64]) -> str {
+priv fn percents(points: [i64]) -> str {
     let text = ""
     for i in 0..points.len() { text = if i == 0 { "${points[i]}%" } else { "$text, ${points[i]}%" } }
     text
 }
 
-fn momentum_card(m: Momentum, mut v: ui.View<Msg>, w: f32, p: Palette) {
+priv fn momentum_card(m: Momentum, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let about = "Momentum combines current completion rate, change vs the previous period, and current streak."
     let head = ChartHead { icon: .Some(.Activity), title: "Momentum", note: m.label(), about }
     chart_card(mut v, "momentum", head, 310.0, p) { mut v, p =>
@@ -192,14 +192,14 @@ fn momentum_card(m: Momentum, mut v: ui.View<Msg>, w: f32, p: Palette) {
 }
 
 /// A colored square and what it stands for.
-fn legend_item(mut v: ui.View<Msg>, label: str, size: f32, gap: f32, color: u32, p: Palette) {
+pub fn legend_item(mut v: ui.View<Msg>, label: str, size: f32, gap: f32, color: u32, p: Palette) {
     v.row(label, ui.Box { w: .Hug, gap, align: .Center }) { mut v =>
         fill(mut v, "color", .Fixed { pt: size }, .Fixed { pt: size }, size / 2.0, color)
         line(mut v, "label", label, SMALL, p.muted_text)
     }
 }
 
-fn weeks_card(weeks: [WeekBar], mut v: ui.View<Msg>, p: Palette) {
+priv fn weeks_card(weeks: [WeekBar], mut v: ui.View<Msg>, p: Palette) {
     let head = ChartHead {
         icon: .Some(.BarChart3), title: "Habit completion by week", note: "Completed, partial, and missed opportunities"
     }
@@ -223,15 +223,15 @@ fn weeks_card(weeks: [WeekBar], mut v: ui.View<Msg>, p: Palette) {
     }
 }
 
-const BAR: f32 = 160.0
+priv const BAR: f32 = 160.0
 
-fn WeekBar.about(week: WeekBar) -> str {
+pub fn WeekBar.about(week: WeekBar) -> str {
     let end = week.start.plus(6)
     let counts = "${week.full} completed, ${week.partial} partial, ${week.missed} missed"
     "${week.start.key()} to ${end.key()}\n$counts\n${week.total()} opportunities"
 }
 
-fn week_bar(mut v: ui.View<Msg>, week: WeekBar, p: Palette) {
+priv fn week_bar(mut v: ui.View<Msg>, week: WeekBar, p: Palette) {
     let p = p.on(p.muted)
     let style = v.style(ui.Style { bg: .Some(ink(p.muted)), radius: 14.0, clip_children: true })
     v.col("parts", ui.Box { style, h: .Fixed { pt: BAR }, justify: .End }) { mut v =>
@@ -243,7 +243,7 @@ fn week_bar(mut v: ui.View<Msg>, week: WeekBar, p: Palette) {
     }
 }
 
-fn leaders_card(all: Insights, s: Settings, mut v: ui.View<Msg>, p: Palette) {
+priv fn leaders_card(all: Insights, s: Settings, mut v: ui.View<Msg>, p: Palette) {
     let note = "Top habits by ${lower(range_label(all.range))} completion"
     chart_card(mut v, "leaders", ChartHead { icon: .Some(.TrendingUp), title: "Habit leaderboard", note }, 0.0, p) { mut v, p =>
         if all.leaders.is_empty() {
@@ -266,7 +266,7 @@ fn leaders_card(all: Insights, s: Settings, mut v: ui.View<Msg>, p: Palette) {
     }
 }
 
-fn leader_row(l: Leader, i: u64, s: Settings, mut v: ui.View<Msg>, p: Palette) {
+priv fn leader_row(l: Leader, i: u64, s: Settings, mut v: ui.View<Msg>, p: Palette) {
     let style = v.style(ui.Style { hover_bg: .Some(ink(p.mix(p.muted, 0.2))) })
     v.row_ix(i, ui.Box { style, h: .Fixed { pt: 69.0 }, align: .Center }) { mut v =>
         line_in(mut v, "rank", "${i + 1}", .Fixed { pt: 48.0 }, BODY.cut(.RegularFigures), p.muted_text)
@@ -286,7 +286,7 @@ fn leader_row(l: Leader, i: u64, s: Settings, mut v: ui.View<Msg>, p: Palette) {
     }
 }
 
-fn hints_card(hints: [Hint], mut v: ui.View<Msg>, w: f32, p: Palette) {
+priv fn hints_card(hints: [Hint], mut v: ui.View<Msg>, w: f32, p: Palette) {
     let head = ChartHead { title: "Smart insights", note: "Small patterns worth acting on" }
     chart_card(mut v, "hints", head, 310.0, p) { mut v, p =>
         if hints.is_empty() { line(mut v, "empty", "More history will unlock trend insights.", BODY, p.muted_text) }
@@ -305,7 +305,7 @@ fn hints_card(hints: [Hint], mut v: ui.View<Msg>, w: f32, p: Palette) {
     }
 }
 
-fn hint_badge(mut v: ui.View<Msg>, good: bool, p: Palette) {
+priv fn hint_badge(mut v: ui.View<Msg>, good: bool, p: Palette) {
     let tint = if good { p.primary } else { 0xFE9A00 }
     let edge: f32 = if good { 0.25 } else { 0.35 }
     v.row("badge", ui.Box {
@@ -316,11 +316,11 @@ fn hint_badge(mut v: ui.View<Msg>, good: bool, p: Palette) {
     }
 }
 
-fn times_of_day() -> [(str, str); 4] {
+priv fn times_of_day() -> [(str, str); 4] {
     [("Morning", "5am - 11am"), ("Afternoon", "11am - 5pm"), ("Evening", "5pm - 11pm"), ("Night", "11pm - 5am")]
 }
 
-fn rhythm_card(r: Rhythm, mut v: ui.View<Msg>, w: f32, p: Palette) {
+priv fn rhythm_card(r: Rhythm, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let most = r.most()
     chart_card(mut v, "rhythm", ChartHead { icon: .Some(.Clock3), title: "Weekday rhythm", note: "Completion timing" }, 0.0, p) { mut v, p =>
         let side = (w - 32.0 - 76.0) / 7.0 - 8.0
@@ -349,7 +349,7 @@ fn rhythm_card(r: Rhythm, mut v: ui.View<Msg>, w: f32, p: Palette) {
     }
 }
 
-fn rhythm_cell(mut v: ui.View<Msg>, key: str, count: u64, most: u64, p: Palette) {
+priv fn rhythm_cell(mut v: ui.View<Msg>, key: str, count: u64, most: u64, p: Palette) {
     let share = count * 100 / std.num.max(most, 1u64)
     let (fill, color) = if count == 0 {
         (p.mix(p.muted, 0.5), p.muted_text)

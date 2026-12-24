@@ -47,7 +47,7 @@ pub fn next_signal() -> Option<Signal> needs { Mac } {
 }
 
 /// The path that `write` puts in a buffer, unless it gives -1. Paths are at most 1024 bytes on macOS.
-fn path_from(write: |mut [u8]| -> i32) -> Option<str> {
+priv fn path_from(write: |mut [u8]| -> i32) -> Option<str> {
     let buf = [0u8; 1024]
     let length = write(mut buf)
     if length < 0 || length.to_u64() > buf.len() { return .None }

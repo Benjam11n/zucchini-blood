@@ -42,7 +42,7 @@ pub fn draw_app(app: App, mut v: ui.View<Msg>) {
 
 /// A scrolled part of the window keeps an open menu's click catcher inside of it.
 /// This covers the parts of the window beside the one with the menu.
-fn cover_rest(menu: Menu, mut v: ui.View<Msg>, nav: f32, beside: f32) {
+priv fn cover_rest(menu: Menu, mut v: ui.View<Msg>, nav: f32, beside: f32) {
     let style = v.style(ui.Style { overlay: true })
     v.row("rest", ui.Box { h: .Fill }) { mut v =>
         let before: ui.Sizing = match menu { .Day => .Fill, .Years => .Fixed { pt: nav } }
@@ -59,7 +59,7 @@ fn cover_rest(menu: Menu, mut v: ui.View<Msg>, nav: f32, beside: f32) {
 }
 
 /// The keys that move between the rows of Today and change them.
-fn row_keys(mut v: ui.View<Msg>) {
+priv fn row_keys(mut v: ui.View<Msg>) {
     v.key(.Down, ui.Mods {}, .Move(.Down))
     v.key(.Up, ui.Mods {}, .Move(.Up))
     v.key(.Char { ch: 'n' }, ui.Mods {}, .Move(.NextUnfinished))
@@ -68,7 +68,7 @@ fn row_keys(mut v: ui.View<Msg>) {
     v.key(.Left, ui.Mods {}, .Subtract)
 }
 
-fn draw_page(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+priv fn draw_page(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     match app.page {
         .Today => draw_today(app, mut v, w, p)
         .Focus => draw_focus(app, mut v, w, p)
@@ -78,7 +78,7 @@ fn draw_page(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     }
 }
 
-fn side_column(app: App, mut v: ui.View<Msg>, w: f32, wider: bool, p: Palette) {
+priv fn side_column(app: App, mut v: ui.View<Msg>, w: f32, wider: bool, p: Palette) {
     let p = p.in_card()
     let pad: f32 = if wider { 20.0 } else { 16.0 }
     v.row("beside", ui.Box { w: .Fixed { pt: w }, h: .Fill, style: v.style(ui.Style { bg: .Some(ink(p.card)) }) }) { mut v =>

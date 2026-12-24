@@ -28,7 +28,7 @@ pub enum Face {
     Icons
 }
 
-fn faces() -> [(Face, str); 19] {
+priv fn faces() -> [(Face, str); 19] {
     [
         (Face.Regular, "satoshi-400-normal"),
         (Face.RegularFigures, "satoshi-400-figures"),
@@ -69,9 +69,9 @@ pub fn load_fonts<Id, M>(mut runner: ui.app.Runner<Id, M>, folder: str) needs { 
 /// The size, line height and cut of some text, in points.
 @derive(Copy, Eq)
 pub struct Type {
-    size: f32
-    line: f32
-    face: Face = .Regular
+    pub size: f32
+    pub line: f32
+    pub face: Face = .Regular
 }
 
 pub const TINY: Type = Type { size: 10.88, line: 15.54 }
@@ -93,6 +93,6 @@ pub const CARD_TITLE: Type = Type { size: 16.0, line: 22.0, face: .Medium }
 
 pub const PAGE_TITLE: Type = Type { size: 30.0, line: 38.0, face: .BoldTight }
 
-const METRIC: Type = Type { size: 48.0, line: 48.0, face: .BoldDisplay }
+pub const METRIC: Type = Type { size: 48.0, line: 48.0, face: .BoldDisplay }
 
-const EYEBROW: Type = Type { size: 11.0, line: 15.7, face: .BoldWider }
+pub const EYEBROW: Type = Type { size: 11.0, line: 15.7, face: .BoldWider }

@@ -1,6 +1,7 @@
 // The parts of macOS that Blood's UI toolkit does not cover: the menu bar item, notifications,
 // file dialogs, opening at login, images and a few facts about the system.
 // Everything runs on the main thread. Events wait in a queue, and a pipe wakes the app for them.
+// The app's loop is Blood's, not Cocoa's, so each function has an autorelease pool of its own.
 #import <AppKit/AppKit.h>
 #import <ImageIO/ImageIO.h>
 #import <ServiceManagement/ServiceManagement.h>
@@ -38,8 +39,8 @@ static int32_t give(NSString *value, uint8_t *out, size_t room) {
 - (void)menuItem:(NSMenuItem *)item { signal_app((uint8_t)item.tag); }
 - (void)woke:(NSNotification *)note { signal_app(SIGNAL_WAKE); }
 - (void)themeChanged:(NSNotification *)note { signal_app(SIGNAL_THEME); }
-
 - (void)colorChanged:(NSColorPanel *)panel { signal_app(SIGNAL_COLOR); }
+
 /// A click on the icon in the Dock.
 - (void)reopen:(NSAppleEventDescriptor *)event reply:(NSAppleEventDescriptor *)reply { signal_app(SIGNAL_OPEN); }
 
@@ -70,41 +71,48 @@ static UNUserNotificationCenter *notifications(void) {
 
 /// Asks whether notifications are blocked, and signals when the answer is a new one.
 void zuc_check_notifications(void) {
-    if (!notifications_asked) return;
-    [notifications() getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
-        bool blocked = settings.authorizationStatus < UNAuthorizationStatusAuthorized;
-        if (atomic_exchange(&notifications_blocked, blocked) != blocked) signal_app(SIGNAL_PERMISSION);
-    }];
+    @autoreleasepool {
+        if (!notifications_asked) return;
+        [notifications() getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
+            bool blocked = settings.authorizationStatus < UNAuthorizationStatusAuthorized;
+            if (atomic_exchange(&notifications_blocked, blocked) != blocked) signal_app(SIGNAL_PERMISSION);
+        }];
+    }
 }
 
 int32_t zuc_notifications_blocked(void) { return notifications_blocked ? 1 : 0; }
 
 /// Opens the page of System Settings about this app's notifications.
 void zuc_open_notification_settings(void) {
-    NSString *page = [@"x-apple.systempreferences:com.apple.Notifications-Settings.extension?id="
-        stringByAppendingString:NSBundle.mainBundle.bundleIdentifier ?: @""];
-    [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:page]];
+    @autoreleasepool {
+        NSString *page = [@"x-apple.systempreferences:com.apple.Notifications-Settings.extension?id="
+            stringByAppendingString:NSBundle.mainBundle.bundleIdentifier ?: @""];
+        [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:page]];
+    }
 }
 
 /// Returns the end of the pipe to watch, or -1.
 int32_t zuc_start(void) {
-    if (wake_pipe[0] >= 0) return wake_pipe[0];
-    if (pipe(wake_pipe) != 0) return -1;
-    delegate = [ZucchiniDelegate new];
-    [NSWorkspace.sharedWorkspace.notificationCenter addObserver:delegate selector:@selector(woke:)
-                                                           name:NSWorkspaceDidWakeNotification object:nil];
-    [NSDistributedNotificationCenter.defaultCenter addObserver:delegate selector:@selector(themeChanged:)
-                                                          name:@"AppleInterfaceThemeChangedNotification" object:nil];
-    [NSAppleEventManager.sharedAppleEventManager setEventHandler:delegate andSelector:@selector(reopen:reply:)
-                                                   forEventClass:kCoreEventClass andEventID:kAEReopenApplication];
-    UNUserNotificationCenter *center = notifications();
-    center.delegate = delegate;
-    [center requestAuthorizationWithOptions:UNAuthorizationOptionAlert | UNAuthorizationOptionSound
-                          completionHandler:^(BOOL granted, NSError *error) {
-        notifications_asked = true;
-        zuc_check_notifications();
-    }];
-    return wake_pipe[0];
+    @autoreleasepool {
+        if (wake_pipe[0] >= 0) return wake_pipe[0];
+        if (pipe(wake_pipe) != 0) return -1;
+        delegate = [ZucchiniDelegate new];
+        [NSWorkspace.sharedWorkspace.notificationCenter addObserver:delegate selector:@selector(woke:)
+                                                               name:NSWorkspaceDidWakeNotification object:nil];
+        NSString *theme_changed = @"AppleInterfaceThemeChangedNotification";
+        [NSDistributedNotificationCenter.defaultCenter addObserver:delegate selector:@selector(themeChanged:)
+                                                              name:theme_changed object:nil];
+        [NSAppleEventManager.sharedAppleEventManager setEventHandler:delegate andSelector:@selector(reopen:reply:)
+                                                       forEventClass:kCoreEventClass andEventID:kAEReopenApplication];
+        UNUserNotificationCenter *center = notifications();
+        center.delegate = delegate;
+        [center requestAuthorizationWithOptions:UNAuthorizationOptionAlert | UNAuthorizationOptionSound
+                              completionHandler:^(BOOL granted, NSError *error) {
+            notifications_asked = true;
+            zuc_check_notifications();
+        }];
+        return wake_pipe[0];
+    }
 }
 
 /// Takes the next event off the queue. Only call it when the pipe has one.
@@ -115,30 +123,38 @@ int32_t zuc_signal(void) {
 
 /// Brings another running copy of the app to the front. Returns 1 when there is one.
 int32_t zuc_other_copy(void) {
-    NSString *identifier = NSBundle.mainBundle.bundleIdentifier;
-    if (!identifier) return 0;
-    for (NSRunningApplication *app in [NSRunningApplication runningApplicationsWithBundleIdentifier:identifier]) {
-        if (app.processIdentifier == getpid()) continue;
-        [app activateWithOptions:NSApplicationActivateAllWindows];
-        return 1;
+    @autoreleasepool {
+        NSString *identifier = NSBundle.mainBundle.bundleIdentifier;
+        if (!identifier) return 0;
+        for (NSRunningApplication *app in [NSRunningApplication runningApplicationsWithBundleIdentifier:identifier]) {
+            if (app.processIdentifier == getpid()) continue;
+            [app activateWithOptions:NSApplicationActivateAllWindows];
+            return 1;
+        }
+        return 0;
     }
-    return 0;
 }
 
 int32_t zuc_dark(void) {
-    NSString *style = [NSUserDefaults.standardUserDefaults stringForKey:@"AppleInterfaceStyle"];
-    return [style isEqualToString:@"Dark"] ? 1 : 0;
+    @autoreleasepool {
+        NSString *style = [NSUserDefaults.standardUserDefaults stringForKey:@"AppleInterfaceStyle"];
+        return [style isEqualToString:@"Dark"] ? 1 : 0;
+    }
 }
 
 /// The folder with the fonts, images and migrations inside the bundle, or -1 without a bundle.
 int32_t zuc_resources(uint8_t *out, size_t room) {
-    return give(NSBundle.mainBundle.bundleIdentifier ? NSBundle.mainBundle.resourcePath : nil, out, room);
+    @autoreleasepool {
+        return give(NSBundle.mainBundle.bundleIdentifier ? NSBundle.mainBundle.resourcePath : nil, out, room);
+    }
 }
 
 /// Brings the app to the front, with its windows out of the Dock.
 void zuc_activate(void) {
-    for (NSWindow *window in NSApp.windows) if (window.miniaturized) [window deminiaturize:nil];
-    [NSApp activateIgnoringOtherApps:YES];
+    @autoreleasepool {
+        for (NSWindow *window in NSApp.windows) if (window.miniaturized) [window deminiaturize:nil];
+        [NSApp activateIgnoringOtherApps:YES];
+    }
 }
 
 // MARK: Windows
@@ -175,25 +191,29 @@ void zuc_round_window(const uint8_t *title, size_t length, float radius) {
 // MARK: Colors
 
 void zuc_pick_color(int32_t color) {
-    NSColorPanel *panel = NSColorPanel.sharedColorPanel;
-    panel.target = nil;
-    panel.showsAlpha = NO;
-    panel.color = [NSColor colorWithSRGBRed:((color >> 16) & 255) / 255.0 green:((color >> 8) & 255) / 255.0
-                                       blue:(color & 255) / 255.0 alpha:1];
-    panel.continuous = YES;
-    panel.target = delegate;
-    panel.action = @selector(colorChanged:);
-    [panel makeKeyAndOrderFront:nil];
+    @autoreleasepool {
+        NSColorPanel *panel = NSColorPanel.sharedColorPanel;
+        panel.target = nil;
+        panel.showsAlpha = NO;
+        panel.color = [NSColor colorWithSRGBRed:((color >> 16) & 255) / 255.0 green:((color >> 8) & 255) / 255.0
+                                           blue:(color & 255) / 255.0 alpha:1];
+        panel.continuous = YES;
+        panel.target = delegate;
+        panel.action = @selector(colorChanged:);
+        [panel makeKeyAndOrderFront:nil];
+    }
 }
 
 /// The color in the color window, as 0xRRGGBB.
 int32_t zuc_color(void) {
-    NSColor *color = [NSColorPanel.sharedColorPanel.color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
-    int32_t rgb = 0;
-    for (NSNumber *part in @[ @(color.redComponent), @(color.greenComponent), @(color.blueComponent) ]) {
-        rgb = rgb << 8 | (int32_t)lround(MIN(MAX(part.doubleValue, 0), 1) * 255);
+    @autoreleasepool {
+        NSColor *color = [NSColorPanel.sharedColorPanel.color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+        int32_t rgb = 0;
+        for (NSNumber *part in @[ @(color.redComponent), @(color.greenComponent), @(color.blueComponent) ]) {
+            rgb = rgb << 8 | (int32_t)lround(MIN(MAX(part.doubleValue, 0), 1) * 255);
+        }
+        return rgb;
     }
-    return rgb;
 }
 
 // MARK: Menu bar
@@ -208,27 +228,29 @@ static void add_item(NSMenu *menu, NSString *title, int signal, BOOL enabled) {
 
 /// Shows the menu bar item, or removes it when `shown` is 0.
 void zuc_tray(int32_t shown, int32_t snooze_minutes, int32_t can_snooze, const uint8_t *icon, size_t icon_length) {
-    if (!shown) {
-        if (status_item) [NSStatusBar.systemStatusBar removeStatusItem:status_item];
-        status_item = nil;
-        return;
+    @autoreleasepool {
+        if (!shown) {
+            if (status_item) [NSStatusBar.systemStatusBar removeStatusItem:status_item];
+            status_item = nil;
+            return;
+        }
+        if (!status_item) {
+            status_item = [NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength];
+            NSImage *image = [[NSImage alloc] initWithContentsOfFile:text(icon, icon_length)];
+            image.size = NSMakeSize(18, 18);
+            status_item.button.image = image;
+            status_item.button.toolTip = @"Zucchini";
+        }
+        NSMenu *menu = [NSMenu new];
+        menu.autoenablesItems = NO;
+        add_item(menu, @"Open Zucchini", SIGNAL_OPEN, YES);
+        add_item(menu, @"Show Focus Widget", SIGNAL_WIDGET, YES);
+        [menu addItem:NSMenuItem.separatorItem];
+        NSString *snooze = [NSString stringWithFormat:@"Snooze reminders for %d min", snooze_minutes];
+        add_item(menu, snooze, SIGNAL_SNOOZE, can_snooze != 0);
+        add_item(menu, @"Quit", SIGNAL_QUIT, YES);
+        status_item.menu = menu;
     }
-    if (!status_item) {
-        status_item = [NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength];
-        NSImage *image = [[NSImage alloc] initWithContentsOfFile:text(icon, icon_length)];
-        image.size = NSMakeSize(18, 18);
-        status_item.button.image = image;
-        status_item.button.toolTip = @"Zucchini";
-    }
-    NSMenu *menu = [NSMenu new];
-    menu.autoenablesItems = NO;
-    add_item(menu, @"Open Zucchini", SIGNAL_OPEN, YES);
-    add_item(menu, @"Show Focus Widget", SIGNAL_WIDGET, YES);
-    [menu addItem:NSMenuItem.separatorItem];
-    NSString *snooze = [NSString stringWithFormat:@"Snooze reminders for %d min", snooze_minutes];
-    add_item(menu, snooze, SIGNAL_SNOOZE, can_snooze != 0);
-    add_item(menu, @"Quit", SIGNAL_QUIT, YES);
-    status_item.menu = menu;
 }
 
 // MARK: Notifications
@@ -236,23 +258,25 @@ void zuc_tray(int32_t shown, int32_t snooze_minutes, int32_t can_snooze, const u
 /// `picture` is the path of an image to attach, and may be empty.
 void zuc_notify(const uint8_t *title, size_t title_length, const uint8_t *body, size_t body_length,
                 const uint8_t *picture, size_t picture_length) {
-    UNMutableNotificationContent *content = [UNMutableNotificationContent new];
-    content.title = text(title, title_length);
-    content.body = text(body, body_length);
-    content.sound = UNNotificationSound.defaultSound;
-    if (picture_length) {
-        // The system moves attachments away, so it gets a copy.
-        NSURL *source = [NSURL fileURLWithPath:text(picture, picture_length)];
-        NSString *name = [NSString stringWithFormat:@"%@-%@", NSUUID.UUID.UUIDString, source.lastPathComponent];
-        NSURL *copy = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:name]];
-        if ([NSFileManager.defaultManager copyItemAtURL:source toURL:copy error:nil]) {
-            id attachment = [UNNotificationAttachment attachmentWithIdentifier:@"" URL:copy options:nil error:nil];
-            if (attachment) content.attachments = @[ attachment ];
+    @autoreleasepool {
+        UNMutableNotificationContent *content = [UNMutableNotificationContent new];
+        content.title = text(title, title_length);
+        content.body = text(body, body_length);
+        content.sound = UNNotificationSound.defaultSound;
+        if (picture_length) {
+            // The system moves attachments away, so it gets a copy.
+            NSURL *source = [NSURL fileURLWithPath:text(picture, picture_length)];
+            NSString *name = [NSString stringWithFormat:@"%@-%@", NSUUID.UUID.UUIDString, source.lastPathComponent];
+            NSURL *copy = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:name]];
+            if ([NSFileManager.defaultManager copyItemAtURL:source toURL:copy error:nil]) {
+                id attachment = [UNNotificationAttachment attachmentWithIdentifier:@"" URL:copy options:nil error:nil];
+                if (attachment) content.attachments = @[ attachment ];
+            }
         }
+        UNNotificationRequest *request = [UNNotificationRequest requestWithIdentifier:NSUUID.UUID.UUIDString
+                                                                              content:content trigger:nil];
+        [notifications() addNotificationRequest:request withCompletionHandler:nil];
     }
-    UNNotificationRequest *request = [UNNotificationRequest requestWithIdentifier:NSUUID.UUID.UUIDString
-                                                                          content:content trigger:nil];
-    [notifications() addNotificationRequest:request withCompletionHandler:nil];
 }
 
 // MARK: Files
@@ -269,87 +293,103 @@ static NSArray<UTType *> *databases(void) {
 /// Each dialog gives the path the user chose, or -1 when they cancel.
 int32_t zuc_choose_database(const uint8_t *title, size_t title_length, const uint8_t *button, size_t button_length,
                             uint8_t *out, size_t room) {
-    NSOpenPanel *panel = [NSOpenPanel openPanel];
-    panel.message = text(title, title_length);
-    panel.prompt = text(button, button_length);
-    panel.allowedContentTypes = databases();
-    return give([panel runModal] == NSModalResponseOK ? panel.URL.path : nil, out, room);
+    @autoreleasepool {
+        NSOpenPanel *panel = [NSOpenPanel openPanel];
+        panel.message = text(title, title_length);
+        panel.prompt = text(button, button_length);
+        panel.allowedContentTypes = databases();
+        return give([panel runModal] == NSModalResponseOK ? panel.URL.path : nil, out, room);
+    }
 }
 
 int32_t zuc_choose_folder(const uint8_t *title, size_t title_length, const uint8_t *button, size_t button_length,
                           uint8_t *out, size_t room) {
-    NSOpenPanel *panel = [NSOpenPanel openPanel];
-    panel.message = text(title, title_length);
-    panel.prompt = text(button, button_length);
-    panel.canChooseFiles = NO;
-    panel.canChooseDirectories = YES;
-    panel.canCreateDirectories = YES;
-    return give([panel runModal] == NSModalResponseOK ? panel.URL.path : nil, out, room);
+    @autoreleasepool {
+        NSOpenPanel *panel = [NSOpenPanel openPanel];
+        panel.message = text(title, title_length);
+        panel.prompt = text(button, button_length);
+        panel.canChooseFiles = NO;
+        panel.canChooseDirectories = YES;
+        panel.canCreateDirectories = YES;
+        return give([panel runModal] == NSModalResponseOK ? panel.URL.path : nil, out, room);
+    }
 }
 
 int32_t zuc_save_database(const uint8_t *title, size_t title_length, const uint8_t *name, size_t name_length,
                           uint8_t *out, size_t room) {
-    NSSavePanel *panel = [NSSavePanel savePanel];
-    panel.message = text(title, title_length);
-    panel.nameFieldStringValue = text(name, name_length);
-    panel.allowedContentTypes = databases();
-    return give([panel runModal] == NSModalResponseOK ? panel.URL.path : nil, out, room);
+    @autoreleasepool {
+        NSSavePanel *panel = [NSSavePanel savePanel];
+        panel.message = text(title, title_length);
+        panel.nameFieldStringValue = text(name, name_length);
+        panel.allowedContentTypes = databases();
+        return give([panel runModal] == NSModalResponseOK ? panel.URL.path : nil, out, room);
+    }
 }
 
 int32_t zuc_open_folder(const uint8_t *path, size_t length) {
-    return [NSWorkspace.sharedWorkspace openURL:[NSURL fileURLWithPath:text(path, length) isDirectory:YES]] ? 1 : 0;
+    @autoreleasepool {
+        return [NSWorkspace.sharedWorkspace openURL:[NSURL fileURLWithPath:text(path, length) isDirectory:YES]] ? 1 : 0;
+    }
 }
 
 void zuc_alert(const uint8_t *title, size_t title_length, const uint8_t *body, size_t body_length) {
-    [NSApplication sharedApplication];
-    NSAlert *alert = [NSAlert new];
-    alert.alertStyle = NSAlertStyleCritical;
-    alert.messageText = text(title, title_length);
-    alert.informativeText = text(body, body_length);
-    [alert runModal];
+    @autoreleasepool {
+        [NSApplication sharedApplication];
+        NSAlert *alert = [NSAlert new];
+        alert.alertStyle = NSAlertStyleCritical;
+        alert.messageText = text(title, title_length);
+        alert.informativeText = text(body, body_length);
+        [alert runModal];
+    }
 }
 
 // MARK: Login
 
 /// Returns 1 when the app now opens at login, or 0.
 int32_t zuc_open_at_login(int32_t wanted) {
-    if (!NSBundle.mainBundle.bundleIdentifier) return 0;
-    SMAppService *service = SMAppService.mainAppService;
-    BOOL registered = service.status == SMAppServiceStatusEnabled;
-    if (wanted && !registered) [service registerAndReturnError:nil];
-    if (!wanted && registered) [service unregisterAndReturnError:nil];
-    return service.status == SMAppServiceStatusEnabled ? 1 : 0;
+    @autoreleasepool {
+        if (!NSBundle.mainBundle.bundleIdentifier) return 0;
+        SMAppService *service = SMAppService.mainAppService;
+        BOOL registered = service.status == SMAppServiceStatusEnabled;
+        if (wanted && !registered) [service registerAndReturnError:nil];
+        if (!wanted && registered) [service unregisterAndReturnError:nil];
+        return service.status == SMAppServiceStatusEnabled ? 1 : 0;
+    }
 }
 
 // MARK: Images
 
 /// Draws an image file into `side` by `side` pixels of RGBA, cropped to a square. Returns 1 when it worked.
 int32_t zuc_image(const uint8_t *path, size_t length, int32_t side, uint8_t *out, size_t room) {
-    size_t row = (size_t)side * 4;
-    if (room < row * (size_t)side) return 0;
-    CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:text(path, length)], NULL);
-    if (!source) return 0;
-    CGImageRef image = CGImageSourceCreateImageAtIndex(source, 0, NULL);
-    CFRelease(source);
-    if (!image) return 0;
-    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-    CGContextRef context = CGBitmapContextCreate(out, side, side, 8, row, space,
-                                                 kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
-    CGColorSpaceRelease(space);
-    if (context) {
-        CGFloat w = CGImageGetWidth(image), h = CGImageGetHeight(image);
-        CGFloat scale = side / MIN(w, h);
-        CGContextSetInterpolationQuality(context, kCGInterpolationHigh);
-        CGContextClearRect(context, CGRectMake(0, 0, side, side));
-        CGContextDrawImage(context, CGRectMake((side - w * scale) / 2, (side - h * scale) / 2, w * scale, h * scale), image);
-        CGContextRelease(context);
-        // The renderer wants colors that are not multiplied by their alpha.
-        for (uint8_t *pixel = out, *end = out + row * side; pixel < end; pixel += 4) {
-            uint8_t alpha = pixel[3];
-            if (alpha == 0 || alpha == 255) continue;
-            for (int i = 0; i < 3; i++) pixel[i] = (uint8_t)MIN(255, (pixel[i] * 255 + alpha / 2) / alpha);
+    @autoreleasepool {
+        size_t row = (size_t)side * 4;
+        if (room < row * (size_t)side) return 0;
+        NSURL *file = [NSURL fileURLWithPath:text(path, length)];
+        CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)file, NULL);
+        if (!source) return 0;
+        CGImageRef image = CGImageSourceCreateImageAtIndex(source, 0, NULL);
+        CFRelease(source);
+        if (!image) return 0;
+        CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+        CGContextRef context = CGBitmapContextCreate(out, side, side, 8, row, space,
+                                                     kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+        CGColorSpaceRelease(space);
+        if (context) {
+            CGFloat w = CGImageGetWidth(image), h = CGImageGetHeight(image);
+            CGFloat scale = side / MIN(w, h);
+            CGContextSetInterpolationQuality(context, kCGInterpolationHigh);
+            CGContextClearRect(context, CGRectMake(0, 0, side, side));
+            CGRect place = CGRectMake((side - w * scale) / 2, (side - h * scale) / 2, w * scale, h * scale);
+            CGContextDrawImage(context, place, image);
+            CGContextRelease(context);
+            // The renderer wants colors that are not multiplied by their alpha.
+            for (uint8_t *pixel = out, *end = out + row * side; pixel < end; pixel += 4) {
+                uint8_t alpha = pixel[3];
+                if (alpha == 0 || alpha == 255) continue;
+                for (int i = 0; i < 3; i++) pixel[i] = (uint8_t)MIN(255, (pixel[i] * 255 + alpha / 2) / alpha);
+            }
         }
+        CGImageRelease(image);
+        return context ? 1 : 0;
     }
-    CGImageRelease(image);
-    return context ? 1 : 0;
 }

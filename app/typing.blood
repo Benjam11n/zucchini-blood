@@ -7,7 +7,7 @@ pub fn Length.label(length: Length) -> str {
     match length { .Focus => "Focus duration", .ShortRest => "Short break", .LongRest => "Long break" }
 }
 
-fn Plan.length(plan: Plan, which: Length) -> i64 {
+pub fn Plan.length(plan: Plan, which: Length) -> i64 {
     match which { .Focus => plan.focus, .ShortRest => plan.short_rest, .LongRest => plan.long_rest }
 }
 
@@ -17,7 +17,7 @@ pub enum Box { Minutes(Length), Seconds(Length), Cycles, Snooze, ReminderTime }
 
 /// What is in the one box being typed in.
 @derive(Eq)
-pub struct Typing { place: Box, text: str }
+pub struct Typing { pub place: Box, pub text: str }
 
 pub fn Settings.text(s: Settings, place: Box) -> str {
     match place {
@@ -43,7 +43,7 @@ pub fn Settings.typed(s: Settings, typing: Typing) -> Settings {
     next
 }
 
-fn Plan.stretch(mut plan: Plan, which: Length, seconds: i64) {
+priv fn Plan.stretch(mut plan: Plan, which: Length, seconds: i64) {
     let length = std.num.clamp(seconds, 1i64, 3600i64)
     match which {
         .Focus => plan.focus = length

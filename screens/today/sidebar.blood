@@ -1,7 +1,7 @@
 namespace zucchini
 
 /// The column beside Today: the day's rings, the streak and how consistent the month is.
-fn draw_today_sidebar(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+pub fn draw_today_sidebar(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let day = app.board.today
     let score = day.rings.total()
     v.col("side", ui.Box { gap: 24.0 }) { mut v =>
@@ -33,7 +33,7 @@ fn draw_today_sidebar(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
 }
 
 /// The menu that marks today as a sick day or a rest day.
-fn day_options(app: App, mut v: ui.View<Msg>, p: Palette) {
+priv fn day_options(app: App, mut v: ui.View<Msg>, p: Palette) {
     with_menu(mut v, "options", app.menu == .Some(.Day), 256.0, p, .CloseMenu, |mut v| {
         let look = Look { variant: .Ghost, size: .Tiny, icon: .Some(.MoreHorizontal) }
         icon_button(mut v, "open", "Open today options", look, p, .Toggle(.Day))
@@ -46,7 +46,7 @@ fn day_options(app: App, mut v: ui.View<Msg>, p: Palette) {
     }
 }
 
-fn excuse_banner(mut v: ui.View<Msg>, excuse: Excuse, p: Palette) {
+priv fn excuse_banner(mut v: ui.View<Msg>, excuse: Excuse, p: Palette) {
     let verdict = Verdict.Excused(excuse)
     let t = verdict.tint(p)
     let (icon, note) = match excuse {
@@ -66,7 +66,7 @@ fn excuse_banner(mut v: ui.View<Msg>, excuse: Excuse, p: Palette) {
     }
 }
 
-fn consistency(app: App, mut v: ui.View<Msg>, p: Palette) {
+priv fn consistency(app: App, mut v: ui.View<Msg>, p: Palette) {
     let today = app.at.date
     let month = scores_from(app.board.recent, today.first(), today.day())
     let complete = count_if(month, |s| s.complete())
@@ -86,7 +86,7 @@ fn consistency(app: App, mut v: ui.View<Msg>, p: Palette) {
 }
 
 /// The daily habits done on each day, for `n` days from `start`.
-fn scores_from(days: [PastDay], start: Date, n: u64) -> Vec<Score> {
+priv fn scores_from(days: [PastDay], start: Date, n: u64) -> Vec<Score> {
     let scores: Vec<Score> = [Score {} for _ in 0..n]
     for d in days {
         let at = d.summary.date.days - start.days
@@ -95,7 +95,7 @@ fn scores_from(days: [PastDay], start: Date, n: u64) -> Vec<Score> {
     scores
 }
 
-fn draw_week(week: [Score], start: Date, mut v: ui.View<Msg>, p: Palette) {
+priv fn draw_week(week: [Score], start: Date, mut v: ui.View<Msg>, p: Palette) {
     let tallest: f32 = 87.5
     v.row("week", ui.Box { gap: 8.0, align: .End }) { mut v =>
         for i in 0..week.len() {

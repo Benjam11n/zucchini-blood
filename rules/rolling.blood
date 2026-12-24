@@ -1,23 +1,23 @@
 namespace zucchini
 
 @derive(Copy, sql.Row)
-struct Rolling {
+pub struct Rolling {
     pub current_streak: u64
     pub best_streak: u64
     pub available_freezes: u64
     pub last_evaluated_date: Option<Date>
 }
 
-fn rolling() -> Rolling needs { sql.Db } fails { sql.Error } {
+pub fn rolling() -> Rolling needs { sql.Db } fails { sql.Error } {
     sql.query_one<Rolling>("SELECT * FROM streak_state WHERE id=1", [])?
 }
 
-fn Rolling.streak(state: Rolling) -> Streak {
+pub fn Rolling.streak(state: Rolling) -> Streak {
     Streak { current: state.current_streak, best: state.best_streak, freezes: state.available_freezes }
 }
 
 @derive(Copy, sql.Row)
-struct CategoryRun {
+pub struct CategoryRun {
     pub category: Category
     pub current_streak: u64 = 0
     pub best_streak: u64 = 0
@@ -25,7 +25,7 @@ struct CategoryRun {
 }
 
 @derive(Copy, sql.Row)
-struct HabitRun {
+priv struct HabitRun {
     pub habit_id: i64
     pub current_streak: u64 = 0
     pub best_streak: u64 = 0
@@ -34,7 +34,7 @@ struct HabitRun {
 
 /// Only an unfinished day with no outstanding carry may be moved. A second miss
 /// still carries the new work forward, but must spend a freeze or reset.
-fn close_day(day: Date, state: Streak, score: Score, pending: bool) -> Streak needs { sql.Db } fails { sql.Error } {
+priv fn close_day(day: Date, state: Streak, score: Score, pending: bool) -> Streak needs { sql.Db } fails { sql.Error } {
     let status = status_on(day)?
     let stamp = "${day.key()}T23:59:59.000"
     let unfinished = score.done < score.total
@@ -69,16 +69,16 @@ fn close_day(day: Date, state: Streak, score: Score, pending: bool) -> Streak ne
 }
 
 @derive(Copy, sql.Row)
-struct DailyMark { pub category: Category, pub completed: bool }
+priv struct DailyMark { pub category: Category, pub completed: bool }
 
-fn snapshot_scores(day: Date) -> Rings needs { sql.Db } fails { sql.Error } {
+priv fn snapshot_scores(day: Date) -> Rings needs { sql.Db } fails { sql.Error } {
     let rows = sql.query_as<DailyMark>("SELECT habit_category AS category,completed FROM habit_period_status WHERE frequency='daily' AND period_start=?", [sql.text(day.key())])?
     let rings = Rings {}
     for h in rows { rings.scores[h.category.index()].add(h.completed) }
     rings
 }
 
-fn advance_categories(day: Date, carried: [Carry], status: Option<Excuse>, runs: [CategoryRun]) needs { sql.Db } fails { sql.Error } {
+priv fn advance_categories(day: Date, carried: [Carry], status: Option<Excuse>, runs: [CategoryRun]) needs { sql.Db } fails { sql.Error } {
     let rings = snapshot_scores(day)?
     for c in categories() {
         let before = match runs.find_index(|r| r.category == c) { .Some(i) => runs[i], .None => CategoryRun { category: c } }
@@ -94,7 +94,7 @@ fn advance_categories(day: Date, carried: [Carry], status: Option<Excuse>, runs:
     }
 }
 
-fn advance_habits(day: Date, habits: [Routine], carried: [Carry], neutral: bool, runs: [HabitRun])
+priv fn advance_habits(day: Date, habits: [Routine], carried: [Carry], neutral: bool, runs: [HabitRun])
     needs { sql.Db } fails { sql.Error } {
     for h in habits {
         if h.frequency != .Daily { continue }
@@ -111,7 +111,7 @@ fn advance_habits(day: Date, habits: [Routine], carried: [Carry], neutral: bool,
 }
 
 /// A habit added next to others starts counting today. The first ones ever are read from history.
-fn begin_runs(yesterday: Date) needs { sql.Db } fails { sql.Error } {
+priv fn begin_runs(yesterday: Date) needs { sql.Db } fails { sql.Error } {
     let _ = sql.exec("""
         INSERT OR IGNORE INTO habit_streak_state(habit_id,current_streak,best_streak,last_evaluated_date)
         SELECT id,0,0,CASE WHEN EXISTS(SELECT 1 FROM habit_streak_state k JOIN habits a ON a.id=k.habit_id

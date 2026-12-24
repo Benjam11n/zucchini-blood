@@ -1,48 +1,48 @@
 namespace zucchini
 
 @derive(Copy)
-pub struct ReviewDay { date: Date, score: Score, verdict: Verdict }
+pub struct ReviewDay { pub date: Date, pub score: Score, pub verdict: Verdict }
 
 @derive(Copy, Eq)
 pub enum Slot { Free, Missed, Partial, Complete }
 
 pub struct HabitReview {
-    name: str
-    category: Category
-    frequency: Frequency
-    order: i64
-    score: Score
+    pub name: str
+    pub category: Category
+    pub frequency: Frequency
+    pub order: i64
+    pub score: Score
 }
 
 pub fn HabitReview.missed(h: HabitReview) -> u64 { h.score.total - h.score.done }
 
 /// One habit's week, Monday first.
-pub struct HabitWeek { habit: HabitReview, slots: [Slot; 7] }
+pub struct HabitWeek { pub habit: HabitReview, pub slots: [Slot; 7] }
 
 /// A finished week from Monday to Sunday.
 pub struct Review {
-    week: Period
-    score: Score
-    days: Vec<ReviewDay>
-    tracked: u64
-    perfect: u64
-    frozen: u64
-    rest: u64
-    sick: u64
-    streak: Option<u64>
-    minutes: i64
+    pub week: Period
+    pub score: Score
+    pub days: Vec<ReviewDay>
+    pub tracked: u64
+    pub perfect: u64
+    pub frozen: u64
+    pub rest: u64
+    pub sick: u64
+    pub streak: Option<u64>
+    pub minutes: i64
     /// Best first.
-    habits: Vec<HabitReview>
+    pub habits: Vec<HabitReview>
     /// At most five, worst first.
-    missed: Vec<HabitReview>
+    pub missed: Vec<HabitReview>
     /// Lowest completion first.
-    grid: Vec<HabitWeek>
+    pub grid: Vec<HabitWeek>
 }
 
 @derive(Copy)
-pub struct WeekScore { week: Period, percent: u64, minutes: i64 }
+pub struct WeekScore { pub week: Period, pub percent: u64, pub minutes: i64 }
 
-fn habit_reviews(marks: [Mark]) -> Vec<HabitReview> {
+priv fn habit_reviews(marks: [Mark]) -> Vec<HabitReview> {
     let out: Vec<HabitReview> = []
     for group in by_habit(marks) {
         let last = group[group.len() - 1]
@@ -55,9 +55,9 @@ fn habit_reviews(marks: [Mark]) -> Vec<HabitReview> {
     out
 }
 
-fn by_order(a: HabitReview, b: HabitReview) -> Ordering { a.order.cmp(b.order).then(lower(a.name).cmp(lower(b.name))) }
+priv fn by_order(a: HabitReview, b: HabitReview) -> Ordering { a.order.cmp(b.order).then(lower(a.name).cmp(lower(b.name))) }
 
-fn slots(marks: [Mark], habit: i64, week: Period) -> [Slot; 7] {
+pub fn slots(marks: [Mark], habit: i64, week: Period) -> [Slot; 7] {
     let row: [Slot; 7] = [Slot.Free; 7]
     for m in marks {
         if m.habit != habit || !week.has(m.end) { continue }
@@ -107,7 +107,7 @@ pub fn review(week: Period) -> Review needs { sql.Db } fails { sql.Error } {
 }
 
 @derive(Copy, sql.Row)
-struct Tracked { pub first: Option<Date>, pub last: Option<Date> }
+priv struct Tracked { pub first: Option<Date>, pub last: Option<Date> }
 
 /// Every finished week with something in it, newest first. None once tracking has stopped.
 pub fn reviewed_weeks(today: Date) -> Vec<WeekScore> needs { sql.Db } fails { sql.Error } {

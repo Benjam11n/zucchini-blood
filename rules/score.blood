@@ -2,8 +2,8 @@ namespace zucchini
 
 @derive(Copy, Eq)
 pub struct Score {
-    done: u64 = 0
-    total: u64 = 0
+    pub done: u64 = 0
+    pub total: u64 = 0
 }
 
 pub fn Score.complete(p: Score) -> bool { p.total > 0 && p.done == p.total }
@@ -21,7 +21,7 @@ pub fn Score.merge(mut p: Score, other: Score) {
 }
 
 @derive(Copy, Eq)
-pub struct Rings { scores: [Score; 3] = [Score {}; 3] }
+pub struct Rings { pub scores: [Score; 3] = [Score {}; 3] }
 
 pub fn Rings.total(r: Rings) -> Score {
     let score = Score {}

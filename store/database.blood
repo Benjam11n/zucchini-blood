@@ -22,10 +22,10 @@ pub extern service SQLite {
 }
 
 /// SQLite's result codes.
-const ROW: i32 = 100
-const DONE: i32 = 101
+priv const ROW: i32 = 100
+priv const DONE: i32 = 101
 
-fn checked(code: i32) fails { sql.Error } {
+priv fn checked(code: i32) fails { sql.Error } {
     match code {
         0 => ()
         1 => fail .Syntax { at: 0 }   // ERROR
@@ -37,7 +37,7 @@ fn checked(code: i32) fails { sql.Error } {
     }
 }
 
-fn read_column(stmt: u64, i: i32, name: i32) -> str needs { SQLite } fails { sql.Error } {
+priv fn read_column(stmt: u64, i: i32, name: i32) -> str needs { SQLite } fails { sql.Error } {
     let small = [0u8; 128]
     let len = SQLite.read_text(stmt, i, name, mut small)
     if len < 0 { fail .Decode }
@@ -49,7 +49,7 @@ fn read_column(stmt: u64, i: i32, name: i32) -> str needs { SQLite } fails { sql
     std.text.from_utf8(buf) catch { std.Malformed { .. } => fail .Decode }
 }
 
-fn run_statement(db: u64, kind: sql.BatchKind, s: str, params: [sql.Val]) -> sql.BatchOut
+priv fn run_statement(db: u64, kind: sql.BatchKind, s: str, params: [sql.Val]) -> sql.BatchOut
     needs { SQLite } fails { sql.Error } {
     let stmt = SQLite.prepare(db, s)
     if stmt == 0 { checked(SQLite.error(db))?; fail .Usage }
@@ -98,13 +98,13 @@ pub service Snapshots {
 @derive(Copy, Eq)
 pub enum Access { Edit, Read }
 
-fn connect(path: str, access: Access) -> u64 needs { SQLite } fails { sql.Error } {
+priv fn connect(path: str, access: Access) -> u64 needs { SQLite } fails { sql.Error } {
     let handle = SQLite.open(path, if access == .Read { 1 } else { 0 })
     if handle == 0 { fail .Connection }
     handle
 }
 
-fn disconnect(db: u64) needs { SQLite } { SQLite.close(db) }
+priv fn disconnect(db: u64) needs { SQLite } { SQLite.close(db) }
 
 pub layer Database(path: str, access: Access): sql.Db, Snapshots needs { SQLite } fails { sql.Error } {
     let db: u64 = connect(path, access)?

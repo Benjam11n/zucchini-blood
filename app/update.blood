@@ -13,12 +13,12 @@ pub fn update(mut app: App, move msg: Msg, mut cmds: ui.Cmds<Msg>)
 }
 
 /// Whether the user is done with the box they were typing in, and with a button that waited for a second click.
-fn Msg.leaves_box(msg: Msg) -> bool {
+priv fn Msg.leaves_box(msg: Msg) -> bool {
     !(msg is (.Type(_) | .RenameHabit(_) | .Tick | .Signalled | .Changed(_) | .Hover(_) | .MoveWidget { .. }))
 }
 
 /// Reads what was typed in the box that was just left.
-fn App.settle(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+pub fn App.settle(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
     app.armed = ""
     if app.typing.take() is .Some(typing) { app.change(app.settings.typed(typing)) }
     if app.editor.open is .Some(id) && app.board.habit(id) is .Some(h) {
@@ -27,7 +27,7 @@ fn App.settle(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fai
     }
 }
 
-fn App.act(mut app: App, move msg: Msg, mut cmds: ui.Cmds<Msg>)
+priv fn App.act(mut app: App, move msg: Msg, mut cmds: ui.Cmds<Msg>)
     needs { sql.Db, Snapshots, SQLite, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
     match move msg {
         .Open(page) => app.open(page)?
@@ -119,7 +119,7 @@ fn App.act(mut app: App, move msg: Msg, mut cmds: ui.Cmds<Msg>)
     }
 }
 
-fn toggle_in(mut open: Vec<str>, id: str) {
+priv fn toggle_in(mut open: Vec<str>, id: str) {
     let others: Vec<str> = [each.clone() for each in open if each != id]
     if others.len() == open.len() { others.push(id.clone()) }
     open = move others

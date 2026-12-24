@@ -2,9 +2,9 @@ namespace zucchini
 
 /// The border, fill and text of a badge.
 @derive(Copy)
-pub struct Tint { border: u32, fill: u32, text: u32 }
+pub struct Tint { pub border: u32, pub fill: u32, pub text: u32 }
 
-fn Palette.tint(p: Palette, light: u32, light_text: u32, dark: u32, dark_text: u32) -> Tint {
+pub fn Palette.tint(p: Palette, light: u32, light_text: u32, dark: u32, dark_text: u32) -> Tint {
     if p.dark {
         Tint { border: p.mix(dark, 0.45), fill: p.mix(dark, 0.14), text: dark_text }
     } else {

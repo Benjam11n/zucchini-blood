@@ -1,7 +1,7 @@
 namespace zucchini
 
 /// The review of one finished week, with buttons to the ones before and after it.
-fn draw_review(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+pub fn draw_review(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let weeks = app.history.weeks
     v.col("review", ui.Box { gap: 16.0 }) { mut v =>
         if app.history.review is .Some(r) {
@@ -18,7 +18,7 @@ fn draw_review(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
 }
 
 @inline
-fn review_part(mut v: ui.View<Msg>, title: str, p: Palette, body: |mut ui.View<Msg>, Palette| -> ()) {
+priv fn review_part(mut v: ui.View<Msg>, title: str, p: Palette, body: |mut ui.View<Msg>, Palette| -> ()) {
     let (shape, p) = card(mut v, p)
     v.col(title, shape) { mut v =>
         line(mut v, "title", title, CARD_TITLE, p.text)
@@ -26,7 +26,7 @@ fn review_part(mut v: ui.View<Msg>, title: str, p: Palette, body: |mut ui.View<M
     }
 }
 
-fn review_card(r: Review, weeks: [WeekScore], mut v: ui.View<Msg>, p: Palette) {
+priv fn review_card(r: Review, weeks: [WeekScore], mut v: ui.View<Msg>, p: Palette) {
     let (shape, p) = card(mut v, p, 24.0)
     v.col("hero", shape) { mut v =>
         v.row("score", ui.Box { gap: 12.0, align: .Center }) { mut v =>
@@ -57,7 +57,7 @@ fn review_card(r: Review, weeks: [WeekScore], mut v: ui.View<Msg>, p: Palette) {
 }
 
 /// `weeks` are newest first.
-fn week_steps(r: Review, weeks: [WeekScore], mut v: ui.View<Msg>, p: Palette) {
+priv fn week_steps(r: Review, weeks: [WeekScore], mut v: ui.View<Msg>, p: Palette) {
     let at: u64 = 0
     for i in 0..weeks.len() { if weeks[i].week == r.week { at = i } }
     v.row("steps", ui.Box { justify: .SpaceBetween, align: .Center }) { mut v =>
@@ -71,7 +71,7 @@ fn week_steps(r: Review, weeks: [WeekScore], mut v: ui.View<Msg>, p: Palette) {
     }
 }
 
-fn cadence_card(r: Review, mut v: ui.View<Msg>, p: Palette) {
+priv fn cadence_card(r: Review, mut v: ui.View<Msg>, p: Palette) {
     let tallest: f32 = 216.0
     review_part(mut v, "Daily cadence", p) { mut v, p =>
         v.row("bars", ui.Box { gap: 12.0 }) { mut v =>
@@ -92,10 +92,10 @@ fn cadence_card(r: Review, mut v: ui.View<Msg>, p: Palette) {
     }
 }
 
-const TREND_WEEKS: u64 = 8
+priv const TREND_WEEKS: u64 = 8
 
 /// Completion and focus over the last weeks, `weeks` being newest first.
-fn review_trend(weeks: [WeekScore], mut v: ui.View<Msg>, w: f32, p: Palette) {
+priv fn review_trend(weeks: [WeekScore], mut v: ui.View<Msg>, w: f32, p: Palette) {
     let shown: Vec<WeekScore> = [each for each in weeks]
     shown.truncate(TREND_WEEKS)
     shown.reverse()
@@ -138,13 +138,13 @@ fn review_trend(weeks: [WeekScore], mut v: ui.View<Msg>, w: f32, p: Palette) {
 }
 
 /// The numbers beside a chart, from top to bottom.
-fn scale(mut v: ui.View<Msg>, key: str, labels: [str], align: ui.TextAlign, p: Palette) {
+pub fn scale(mut v: ui.View<Msg>, key: str, labels: [str], align: ui.TextAlign, p: Palette) {
     v.col(key, ui.Box { w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 212.0 }, justify: .SpaceBetween }) { mut v =>
         for i in 0..labels.len() { line_in(mut v, "label$i", labels[i], .Fill, SMALL, p.muted_text, align) }
     }
 }
 
-fn grid_card(r: Review, s: Settings, mut v: ui.View<Msg>, p: Palette) {
+priv fn grid_card(r: Review, s: Settings, mut v: ui.View<Msg>, p: Palette) {
     review_part(mut v, "Habit completion", p) { mut v, p =>
         v.col("grid", ui.Box { gap: 16.0 }) { mut v =>
             v.row("names", ui.Box { gap: 8.0 }) { mut v =>
@@ -158,7 +158,7 @@ fn grid_card(r: Review, s: Settings, mut v: ui.View<Msg>, p: Palette) {
     }
 }
 
-fn habit_week(row: HabitWeek, i: u64, s: Settings, mut v: ui.View<Msg>, p: Palette) {
+priv fn habit_week(row: HabitWeek, i: u64, s: Settings, mut v: ui.View<Msg>, p: Palette) {
     v.row_ix(i, ui.Box { gap: 8.0, align: .Center }) { mut v =>
         dot(mut v, "dot", 10.0, s.style(row.habit.category).color)
         line_in(mut v, "name", row.habit.name, .Fill, BODY.cut(.Medium), p.foreground)
@@ -179,7 +179,7 @@ fn habit_week(row: HabitWeek, i: u64, s: Settings, mut v: ui.View<Msg>, p: Palet
     }
 }
 
-fn missed_card(r: Review, s: Settings, mut v: ui.View<Msg>, p: Palette) {
+priv fn missed_card(r: Review, s: Settings, mut v: ui.View<Msg>, p: Palette) {
     review_part(mut v, "Most missed habits", p) { mut v, p =>
         if r.missed.is_empty() { line(mut v, "empty", "No misses last week. Keep the rhythm.", BODY, p.muted_text) }
         for i in 0..r.missed.len() {
@@ -197,7 +197,7 @@ fn missed_card(r: Review, s: Settings, mut v: ui.View<Msg>, p: Palette) {
 }
 
 /// On Mondays, tells that last week's review is there.
-fn review_banner(week: Period, mut v: ui.View<Msg>, p: Palette) {
+pub fn review_banner(week: Period, mut v: ui.View<Msg>, p: Palette) {
     let fill = p.mix(p.primary, 0.08)
     let style = v.style(framed(fill, p.mix(p.primary, 0.2), 14.0, ui.Insets.all(13.0)))
     let p = p.on(fill)

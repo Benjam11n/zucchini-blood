@@ -2,7 +2,7 @@ Package {
     name: "zucchini_dev"
     entry: "zucchini_dev.main"
     deps: [
-        Dep { name: "zucchini", source: .Path { path: ".." }, allow_ffi: true, caps: [.Clock, .Fs, .Db, .Env, .Random, .Stdio, .Scheduler, .Process] }
+        Dep { name: "zucchini", source: .Path { path: ".." }, allow_ffi: true, caps: [.Clock] }
         Dep { name: "sql", source: .Blood, caps: [.Clock] }
         Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
         Dep { name: "ui.app", source: .Blood, allow_ffi: true }

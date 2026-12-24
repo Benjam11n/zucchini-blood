@@ -1,8 +1,8 @@
 namespace zucchini
 
 /// How long an offer to undo stays, in milliseconds.
-const UNDO_TIME: i64 = 5000
-const TOAST_TIME: i64 = 5000
+priv const UNDO_TIME: i64 = 5000
+priv const TOAST_TIME: i64 = 5000
 
 /// What happened to the streak since the user last saw it.
 @derive(Copy, Eq)
@@ -14,7 +14,7 @@ pub fn Memory.news(m: Memory, now: Streak) -> Option<StreakNews> {
     if now.freezes < m.freezes { .Some(.Saved) } else { .None }
 }
 
-fn App.tell_streak_news(mut app: App) needs { Mac } {
+pub fn App.tell_streak_news(mut app: App) needs { Mac } {
     match app.memory.news(app.board.today.streak) {
         .Some(.Lost) => app.cheer("Streak Lost", "Your streak has been reset to 0.", .Sad)
         .Some(.Saved) => app.cheer("Streak Saved", "A freeze was automatically used to maintain your streak.", .Freeze)
@@ -23,20 +23,20 @@ fn App.tell_streak_news(mut app: App) needs { Mac } {
 }
 
 /// Shows good or bad news, also outside the app while the user is elsewhere.
-fn App.cheer(mut app: App, title: str, body: str, picture: Picture) needs { Mac } {
+pub fn App.cheer(mut app: App, title: str, body: str, picture: Picture) needs { Mac } {
     app.toasts.push(Toast { title: title.clone(), body: body.clone(), picture: .Some(picture), until: app.at.ms + TOAST_TIME })
     if !app.active || app.hidden { app.notify(title, body, picture.file()) }
 }
 
-fn App.warn(mut app: App, text: str) {
+pub fn App.warn(mut app: App, text: str) {
     app.toasts.push(Toast { title: text.clone(), until: app.at.ms + TOAST_TIME })
 }
 
-fn App.notify(app: App, title: str, body: str, picture: str) needs { Mac } {
+pub fn App.notify(app: App, title: str, body: str, picture: str) needs { Mac } {
     let path = if picture.is_empty() { "" } else { "${app.paths.images()}/$picture" }
     Mac.notify(title, body, path)
 }
 
-fn App.offer_undo(mut app: App, text: str, move command: Command) {
+pub fn App.offer_undo(mut app: App, text: str, move command: Command) {
     app.undo = .Some(Undo { text: text.clone(), command: move command, until: app.at.ms + UNDO_TIME })
 }

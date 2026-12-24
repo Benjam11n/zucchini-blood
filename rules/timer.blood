@@ -3,19 +3,19 @@ namespace zucchini
 @derive(Copy, Eq)
 pub enum Rest { Short, Long }
 
-fn Rest.name(r: Rest) -> str { match r { .Short => "short", .Long => "long" } }
+pub fn Rest.name(r: Rest) -> str { match r { .Short => "short", .Long => "long" } }
 
 @derive(Copy, Eq)
 pub enum Countdown { Running { ends: i64 }, Paused { left: i64 } }
 
-fn Countdown.left(c: Countdown, now: i64) -> i64 {
+pub fn Countdown.left(c: Countdown, now: i64) -> i64 {
     match c {
         .Running { ends } => std.num.max(0i64, ends - now)
         .Paused { left } => left
     }
 }
 
-fn Countdown.flip(c: Countdown, now: i64) -> Countdown {
+priv fn Countdown.flip(c: Countdown, now: i64) -> Countdown {
     match c {
         .Running { .. } => .Paused { left: c.left(now) }
         .Paused { left } => .Running { ends: now + left }
@@ -32,29 +32,29 @@ pub enum Stage {
 
 /// A long break that ran out, so its run can still show it once the timer is idle.
 @derive(Eq)
-pub struct Finished { set: str, at: i64 }
+pub struct Finished { pub set: str, pub at: i64 }
 
 @derive(Eq)
 pub struct Timer {
-    stage: Stage = .Idle
-    cycles: i64 = 0
+    pub stage: Stage = .Idle
+    pub cycles: i64 = 0
     /// Milliseconds in the current focus block. Changing the settings only affects the next one.
-    length: i64 = 2_700_000
-    finished: Option<Finished> = .None
+    pub length: i64 = 2_700_000
+    pub finished: Option<Finished> = .None
 }
 
-pub struct Notice { title: str, body: str }
+pub struct Notice { pub title: str, pub body: str }
 
 /// What follows once the running stage is over.
 pub struct Turn {
-    timer: Timer
-    session: Option<Session> = .None
-    notice: Notice
+    pub timer: Timer
+    pub session: Option<Session> = .None
+    pub notice: Notice
 }
 
 pub fn Timer.idle(plan: Plan) -> Timer { Timer { length: plan.focus * 1000 } }
 
-fn Timer.clock(t: Timer) -> Option<Countdown> {
+priv fn Timer.clock(t: Timer) -> Option<Countdown> {
     match t.stage {
         .Idle => .None
         .Focus { clock, .. } | .Break { clock, .. } => .Some(clock)
@@ -68,7 +68,7 @@ pub fn Timer.left(t: Timer, now: i64) -> i64 {
     if t.clock() is .Some(c) { c.left(now) } else { t.length }
 }
 
-fn Timer.focus(t: Timer, set: str, plan: Plan, now: i64) -> Timer {
+pub fn Timer.focus(t: Timer, set: str, plan: Plan, now: i64) -> Timer {
     let length = plan.focus * 1000
     Timer {
         stage: .Focus { set: set.clone(), started: now, clock: .Running { ends: now + length } }
@@ -148,7 +148,7 @@ pub fn countdown(ms: i64) -> str {
 }
 
 @derive(sql.Row)
-struct StoredTimer {
+pub struct StoredTimer {
     pub phase: str
     pub status: str
     pub cycles: i64
@@ -162,7 +162,7 @@ struct StoredTimer {
     pub finished_at: Option<Stamp>
 }
 
-fn StoredTimer.decode(row: StoredTimer) -> Option<Timer> {
+pub fn StoredTimer.decode(row: StoredTimer) -> Option<Timer> {
     let t = Timer { cycles: row.cycles, length: row.length }
     if row.finished_set is .Some(set) && row.finished_at is .Some(at) {
         t.finished = .Some(Finished { set: set.clone(), at: at.ms })

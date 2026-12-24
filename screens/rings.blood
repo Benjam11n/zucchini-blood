@@ -21,7 +21,7 @@ pub fn activity_rings<M>(mut v: ui.View<M>, key: str, size: f32, rings: Rings, s
 }
 
 /// Part of a circle, clockwise from the top.
-fn circle(mut c: ui.canvas.Ctx, center: ui.canvas.Pt, radius: f32, width: f32, share: f32, color: u32) {
+priv fn circle(mut c: ui.canvas.Ctx, center: ui.canvas.Pt, radius: f32, width: f32, share: f32, color: u32) {
     let start = -TAU / 4.0
     c.arc(center, radius, start, start + TAU * share, ui.canvas.StrokeStyle { width, ink: ink(color), caps: ui.CAP_ROUND })
 }

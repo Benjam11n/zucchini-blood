@@ -1,7 +1,7 @@
 namespace zucchini
 
 /// The column beside History: one day, and the month it is in.
-fn draw_history_sidebar(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+pub fn draw_history_sidebar(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let h = app.history
     let days = h.month()
     let stats = month_stats(days)
@@ -33,7 +33,7 @@ fn draw_history_sidebar(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     }
 }
 
-fn chosen_day(d: PastDay, today: bool, mut v: ui.View<Msg>, p: Palette) {
+priv fn chosen_day(d: PastDay, today: bool, mut v: ui.View<Msg>, p: Palette) {
     let score = d.rings.total()
     v.col("facts", ui.Box { gap: 8.0 }) { mut v =>
         v.row("date", ui.Box { justify: .SpaceBetween, align: .Center }) { mut v =>
@@ -46,7 +46,7 @@ fn chosen_day(d: PastDay, today: bool, mut v: ui.View<Msg>, p: Palette) {
     }
 }
 
-fn side_fact(mut v: ui.View<Msg>, icon: Icon, label: str, value: str, p: Palette) {
+priv fn side_fact(mut v: ui.View<Msg>, icon: Icon, label: str, value: str, p: Palette) {
     v.row(label, ui.Box { gap: 8.0, align: .Center }) { mut v =>
         glyph(mut v, "icon", icon, 14.0, p.muted_text)
         line_in(mut v, "label", label, .Fill, BODY, p.muted_text)
@@ -55,7 +55,7 @@ fn side_fact(mut v: ui.View<Msg>, icon: Icon, label: str, value: str, p: Palette
 }
 
 /// The share of daily habits done on each day of the month, `days` being newest first.
-fn month_trend(days: [PastDay], mut v: ui.View<Msg>, w: f32, p: Palette) {
+priv fn month_trend(days: [PastDay], mut v: ui.View<Msg>, w: f32, p: Palette) {
     if days.is_empty() {
         line_in(mut v, "empty", "No trend yet", .Fill, SMALL, p.muted_text, .Center)
         return
@@ -80,7 +80,7 @@ fn month_trend(days: [PastDay], mut v: ui.View<Msg>, w: f32, p: Palette) {
 }
 
 /// The day beside the page, for windows without room for that.
-fn day_dialog(app: App, mut v: ui.View<Msg>, p: Palette) {
+pub fn day_dialog(app: App, mut v: ui.View<Msg>, p: Palette) {
     let head = DialogHead { title: "Day summary", widest: 384.0, gap: 16.0, pad: 20.0 }
     let w = std.num.min(v.vp().w * 0.92, 384.0) - 42.0
     dialog(mut v, "day", head, p, .CloseDialog) { mut v => draw_history_sidebar(app, mut v, w, p.on(p.background)) }

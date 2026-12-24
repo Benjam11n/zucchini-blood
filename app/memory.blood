@@ -4,13 +4,13 @@ namespace zucchini
 @derive(std.Json, Eq)
 pub struct Memory {
     /// The streak and freezes the user last saw.
-    streak: Option<u64> = .None
-    freezes: u64 = 0
+    pub streak: Option<u64> = .None
+    pub freezes: u64 = 0
     /// The Monday of the last week whose review was seen.
-    reviewed: str = ""
+    pub reviewed: str = ""
 }
 
-fn memory_file(paths: Paths) -> str { "${paths.data}/memory.json" }
+priv fn memory_file(paths: Paths) -> str { "${paths.data}/memory.json" }
 
 /// A file that is missing or damaged only means that nothing is remembered.
 pub fn load_memory(paths: Paths) -> Memory needs { std.sys.Fs } {

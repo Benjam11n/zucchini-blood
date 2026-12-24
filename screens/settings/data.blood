@@ -1,6 +1,6 @@
 namespace zucchini
 
-fn data_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+pub fn data_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let inner = w - CARD_PAD * 2.0
     let note = "Open local app data or move your data with backups."
     settings_card(mut v, .HardDriveDownload, "Backups & data", note, .None, p) { mut v, p =>
@@ -21,9 +21,9 @@ fn data_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     }
 }
 
-struct DataRow { label: str, note: str, icon: Icon, action: DataAction, side: f32 }
+priv struct DataRow { pub label: str, pub note: str, pub icon: Icon, pub action: DataAction, pub side: f32 }
 
-fn data_rows() -> Vec<DataRow> {
+priv fn data_rows() -> Vec<DataRow> {
     [
         DataRow { label: "Open backup folder", note: "Reveal the auto backup folder.", icon: .FolderOpen, action: .OpenBackups, side: 160.0 }
         DataRow {
@@ -50,7 +50,7 @@ fn data_rows() -> Vec<DataRow> {
 }
 
 /// Shows how often backups run. A click moves on to the next choice.
-fn cadence_select(app: App, mut v: ui.View<Msg>, p: Palette) {
+priv fn cadence_select(app: App, mut v: ui.View<Msg>, p: Palette) {
     let s = app.settings
     let next: Cadence = match s.backup { .Off => .Daily, .Daily => .Weekly, .Weekly => .Off }
     v.row("select", ui.Box {
@@ -64,7 +64,7 @@ fn cadence_select(app: App, mut v: ui.View<Msg>, p: Palette) {
     }
 }
 
-fn clear_dialog(mut v: ui.View<Msg>, p: Palette) {
+pub fn clear_dialog(mut v: ui.View<Msg>, p: Palette) {
     let head = DialogHead {
         title: "Clear local data"
         note: "Delete all local Zucchini data on this device and start with a clean database."
@@ -83,7 +83,7 @@ fn clear_dialog(mut v: ui.View<Msg>, p: Palette) {
     }
 }
 
-fn restore_dialog(app: App, b: BackupPreview, modified: str, mut v: ui.View<Msg>, p: Palette) {
+pub fn restore_dialog(app: App, b: BackupPreview, modified: str, mut v: ui.View<Msg>, p: Palette) {
     let head = DialogHead {
         title: "Restore backup"
         note: "Review this backup before replacing current local data."
@@ -125,14 +125,14 @@ fn restore_dialog(app: App, b: BackupPreview, modified: str, mut v: ui.View<Msg>
     }
 }
 
-fn fact(mut v: ui.View<Msg>, name: str, value: str, p: Palette) {
+priv fn fact(mut v: ui.View<Msg>, name: str, value: str, p: Palette) {
     v.col(name, ui.Box {}) { mut v =>
         line(mut v, "name", name, SMALL, p.muted_text)
         line(mut v, "value", value, BODY, p.text)
     }
 }
 
-fn backup_habits(app: App, b: BackupPreview, mut v: ui.View<Msg>, p: Palette) {
+priv fn backup_habits(app: App, b: BackupPreview, mut v: ui.View<Msg>, p: Palette) {
     if b.sample.is_empty() {
         let style = v.style(ui.Style { border: .Some(ink(p.mix(p.border, 0.7))), border_w: 1.0, radius: 20.0, pad: ui.Insets.all(17.0) })
         v.col("none", ui.Box { style }) { mut v =>

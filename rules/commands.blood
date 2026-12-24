@@ -19,7 +19,7 @@ pub enum Command {
     Record(Session, Date)
 }
 
-fn Command.apply(c: Command, at: Moment) needs { sql.Db } fails { sql.Error } {
+priv fn Command.apply(c: Command, at: Moment) needs { sql.Db } fails { sql.Error } {
     match c {
         .CreateHabit(form) => create_habit(form, at)?
         .EditHabit(id, form) => edit_habit(id, form, at)?

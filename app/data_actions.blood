@@ -1,10 +1,10 @@
 namespace zucchini
 
 /// What to tell the user about an action on their data.
-pub struct DataResult { text: str, failed: bool = false }
+pub struct DataResult { pub text: str, pub failed: bool = false }
 
 /// Runs an action on the user's data and says how it went below the buttons.
-fn App.manage_data(mut app: App, action: DataAction) needs { sql.Db, Snapshots, SQLite, Mac, std.sys.Fs, std.sys.Clock } {
+pub fn App.manage_data(mut app: App, action: DataAction) needs { sql.Db, Snapshots, SQLite, Mac, std.sys.Fs, std.sys.Clock } {
     app.prefs.result = .None
     let said = app.data_action(action) catch {
         BadBackup { problem } => .Some(DataResult { text: problem.text(), failed: true })
@@ -14,7 +14,7 @@ fn App.manage_data(mut app: App, action: DataAction) needs { sql.Db, Snapshots, 
 }
 
 /// Returns what to tell the user, if anything.
-fn App.data_action(mut app: App, action: DataAction) -> Option<DataResult>
+priv fn App.data_action(mut app: App, action: DataAction) -> Option<DataResult>
     needs { sql.Db, Snapshots, SQLite, Mac, std.sys.Fs, std.sys.Clock }
     fails { sql.Error, std.sys.IoError, BadBackup } {
     let text: str = match action {
@@ -61,12 +61,12 @@ fn App.data_action(mut app: App, action: DataAction) -> Option<DataResult>
     .Some(DataResult { text })
 }
 
-fn open_folder(path: str) -> str needs { Mac } {
+pub fn open_folder(path: str) -> str needs { Mac } {
     let _ = Mac.open_folder(path)
     "Opened ${file_name(path)} in Finder."
 }
 
-fn App.preview(mut app: App, path: str) needs { SQLite, std.sys.Fs, std.sys.Clock } fails { BadBackup, std.sys.IoError } {
+priv fn App.preview(mut app: App, path: str) needs { SQLite, std.sys.Fs, std.sys.Clock } fails { BadBackup, std.sys.IoError } {
     let backup = inspect_backup(path)?
     let changed = local(backup.modified)?
     let text = "${changed.date.day()} ${changed.date.label("%b %Y")}, ${clock(changed.minute)}"

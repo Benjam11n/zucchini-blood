@@ -1,20 +1,20 @@
 namespace zucchini
 
 /// The top of a card with a list to complete.
-struct ListHead {
-    title: str
-    icon: Icon
-    note: str = ""
-    done: u64
-    total: u64
+pub struct ListHead {
+    pub title: str
+    pub icon: Icon
+    pub note: str = ""
+    pub done: u64
+    pub total: u64
     /// Replaces the share of finished items in the bar.
-    share: Option<f32> = .None
+    pub share: Option<f32> = .None
     /// The button that opens the habit manager.
-    action: Option<str> = .None
+    pub action: Option<str> = .None
 }
 
 @inline
-fn list_card(mut v: ui.View<Msg>, key: str, head: ListHead, w: f32, p: Palette, body: |mut ui.View<Msg>, Palette| -> ()) {
+pub fn list_card(mut v: ui.View<Msg>, key: str, head: ListHead, w: f32, p: Palette, body: |mut ui.View<Msg>, Palette| -> ()) {
     let (shape, p) = card(mut v, p, 0.0)
     v.col(key, shape) { mut v =>
         v.row("head", ui.Box { justify: .SpaceBetween, align: .Start, gap: 12.0 }) { mut v =>
@@ -43,12 +43,12 @@ fn list_card(mut v: ui.View<Msg>, key: str, head: ListHead, w: f32, p: Palette, 
     }
 }
 
-const GROUP_HEAD: ui.Box = ui.Box {
+priv const GROUP_HEAD: ui.Box = ui.Box {
     h: .Fixed { pt: 20.0 }, gap: 8.0, align: .Center, pad: ui.Insets { left: 2.0, right: 2.0, bottom: 4.0 }
 }
 
 /// The heading over the habits of one category, with `side` at its end.
-fn group_head(mut v: ui.View<Msg>, icon: Icon, label: str, streak: u64, side: str, color: u32, accent: u32, p: Palette) {
+priv fn group_head(mut v: ui.View<Msg>, icon: Icon, label: str, streak: u64, side: str, color: u32, accent: u32, p: Palette) {
     v.row("head", GROUP_HEAD) { mut v =>
         glyph(mut v, "icon", icon, 12.0, p.mix(accent, 0.6))
         line(mut v, "label", upper(label), TINY.cut(.RegularWide), accent)
@@ -65,7 +65,7 @@ fn group_head(mut v: ui.View<Msg>, icon: Icon, label: str, streak: u64, side: st
     }
 }
 
-fn category_rows(mut v: ui.View<Msg>, c: Category, rows: [DailyRow], streak: u64, w: f32, s: Settings, p: Palette) {
+pub fn category_rows(mut v: ui.View<Msg>, c: Category, rows: [DailyRow], streak: u64, w: f32, s: Settings, p: Palette) {
     if rows.is_empty() { return }
     let look = s.style(c)
     v.col(c.name(), ui.Box { gap: 4.0 }) { mut v =>
@@ -77,7 +77,7 @@ fn category_rows(mut v: ui.View<Msg>, c: Category, rows: [DailyRow], streak: u64
     }
 }
 
-fn paused_rows(mut v: ui.View<Msg>, habits: [Routine], p: Palette) {
+pub fn paused_rows(mut v: ui.View<Msg>, habits: [Routine], p: Palette) {
     v.col("paused", ui.Box { gap: 4.0 }) { mut v =>
         v.row("head", GROUP_HEAD) { mut v =>
             glyph(mut v, "icon", .Pause, 12.0, p.muted_text)
@@ -100,7 +100,7 @@ fn paused_rows(mut v: ui.View<Msg>, habits: [Routine], p: Palette) {
 
 /// A dashed box in place of an empty list.
 @inline
-fn empty_box(mut v: ui.View<Msg>, text: str, p: Palette, action: |mut ui.View<Msg>| -> ()) {
+pub fn empty_box(mut v: ui.View<Msg>, text: str, p: Palette, action: |mut ui.View<Msg>| -> ()) {
     let style = v.style(ui.Style { border: .Some(ink(p.border)), border_w: 1.0, radius: 14.0, pad: ui.Insets.xy(16.0, 40.0) })
     v.col("empty", ui.Box { style, gap: 16.0, align: .Center }) { mut v =>
         line_in(mut v, "text", text, .Fill, BODY, p.muted_text, .Center)
@@ -108,7 +108,7 @@ fn empty_box(mut v: ui.View<Msg>, text: str, p: Palette, action: |mut ui.View<Ms
     }
 }
 
-fn no_habits(mut v: ui.View<Msg>, p: Palette) {
+pub fn no_habits(mut v: ui.View<Msg>, p: Palette) {
     empty_box(mut v, "No daily habits yet. Create one to start building momentum.", p) { mut v =>
         button(mut v, "create", "Create your first habit", Look { variant: .Outline, size: .Small, icon: .Some(.Plus) }, p, .Show(.Habits))
     }

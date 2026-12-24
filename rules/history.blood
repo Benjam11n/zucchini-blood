@@ -2,9 +2,9 @@ namespace zucchini
 
 @derive(Eq)
 pub struct PastDay {
-    summary: Summary
-    rings: Rings
-    minutes: i64
+    pub summary: Summary
+    pub rings: Rings
+    pub minutes: i64
 }
 
 pub fn PastDay.percent(d: PastDay) -> u64 {
@@ -13,7 +13,7 @@ pub fn PastDay.percent(d: PastDay) -> u64 {
 }
 
 @derive(Copy, sql.Row)
-struct DayScore { pub date: Date, pub category: Category, pub done: u64, pub total: u64 }
+priv struct DayScore { pub date: Date, pub category: Category, pub done: u64, pub total: u64 }
 
 /// Today has no summary yet; it shows what the day would be worth if it ended now.
 pub fn Checklist.summary(c: Checklist) -> Summary {
@@ -49,7 +49,7 @@ pub fn past_days(span: Period, today: Checklist) -> Vec<PastDay> needs { sql.Db 
     days
 }
 
-pub struct DayDetail { day: PastDay, habits: Vec<Mark>, goals: Vec<GoalProgress> }
+pub struct DayDetail { pub day: PastDay, pub habits: Vec<Mark>, pub goals: Vec<GoalProgress> }
 
 /// A settled day shows its snapshots; today shows the habits as they are now.
 pub fn day_detail(d: Date, today: Checklist) -> Option<DayDetail> needs { sql.Db } fails { sql.Error } {
@@ -64,7 +64,7 @@ pub fn day_detail(d: Date, today: Checklist) -> Option<DayDetail> needs { sql.Db
     .Some(DayDetail { day: found[0], habits: move habits, goals: progress_on(goals_on(d)?, d)? })
 }
 
-fn Routine.mark(h: Routine, day: Date) -> Mark {
+priv fn Routine.mark(h: Routine, day: Date) -> Mark {
     let span = period(h.frequency, day)
     Mark {
         habit: h.id, name: h.name.clone(), category: h.category, frequency: h.frequency, order: 0
@@ -74,7 +74,7 @@ fn Routine.mark(h: Routine, day: Date) -> Mark {
 }
 
 @derive(Copy, sql.Row)
-struct Year { pub year: i64 }
+priv struct Year { pub year: i64 }
 
 /// This year and every year with settled days, newest first.
 pub fn history_years(today: Date) -> Vec<i64> needs { sql.Db } fails { sql.Error } {
@@ -92,11 +92,11 @@ pub fn year_span(year: i64) -> Period fails { sql.Error } {
 
 @derive(Copy)
 pub struct Cell {
-    date: Date
-    verdict: Verdict
-    score: Score
+    pub date: Date
+    pub verdict: Verdict
+    pub score: Score
     /// 0 for nothing done, up to 4 for the busiest day of the year.
-    intensity: u64
+    pub intensity: u64
 }
 
 /// The days of a year padded to whole weeks, in date order.
@@ -122,10 +122,10 @@ pub fn contribution_cells(days: [PastDay], year: Period, today: Date) -> Vec<Cel
 }
 
 pub struct MonthStats {
-    average: u64
-    perfect: u64
-    minutes: i64
-    best: Option<PastDay>
+    pub average: u64
+    pub perfect: u64
+    pub minutes: i64
+    pub best: Option<PastDay>
 }
 
 /// `days` are newest first; an equal day does not replace the best one so far.

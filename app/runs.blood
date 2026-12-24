@@ -2,23 +2,23 @@ namespace zucchini
 
 /// A run of the focus timer with its times written out.
 pub struct RunView {
-    id: str
-    title: str
-    run: FocusRun
-    rows: Vec<EntryRow>
+    pub id: str
+    pub title: str
+    pub run: FocusRun
+    pub rows: Vec<EntryRow>
 }
 
-struct EntryRow { range: str, minutes: str, gap: i64 }
+pub struct EntryRow { pub range: str, pub minutes: str, pub gap: i64 }
 
 /// "9:00 - 9:25"
-fn range(from: i64, to: i64) -> str needs { std.sys.Clock } fails { std.sys.IoError } {
+pub fn range(from: i64, to: i64) -> str needs { std.sys.Clock } fails { std.sys.IoError } {
     "${hours(local(from)?.minute)} - ${hours(local(to)?.minute)}"
 }
 
 /// "9:05"
-fn hours(minute: i64) -> str { "${minute / 60}:${two(minute % 60)}" }
+pub fn hours(minute: i64) -> str { "${minute / 60}:${two(minute % 60)}" }
 
-pub fn run_views(sessions: [Session], t: Timer, now: i64) -> Vec<RunView>
+priv fn run_views(sessions: [Session], t: Timer, now: i64) -> Vec<RunView>
     needs { std.sys.Clock } fails { std.sys.IoError } {
     let views: Vec<RunView> = []
     for run in focus_runs(sessions, t, now) {
@@ -41,7 +41,7 @@ pub fn run_views(sessions: [Session], t: Timer, now: i64) -> Vec<RunView>
 }
 
 /// "2 completed loops · 1 break · 1 pause"
-fn RunView.counts(view: RunView) -> str {
+pub fn RunView.counts(view: RunView) -> str {
     let text = plural(view.run.count(.Focus), "completed loop")
     for (part, name) in [(Part.Break, "break"), (.Pause, "pause")] {
         let n = view.run.count(part)
@@ -50,7 +50,7 @@ fn RunView.counts(view: RunView) -> str {
     text
 }
 
-const RECENT_SESSIONS: i64 = 30
+priv const RECENT_SESSIONS: i64 = 30
 
 /// Reads what the Focus page shows about past sessions.
 pub fn FocusState.reload(mut focus: FocusState, at: Moment) needs { sql.Db, std.sys.Clock } fails { sql.Error, std.sys.IoError } {

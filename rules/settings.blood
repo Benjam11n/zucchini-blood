@@ -14,7 +14,7 @@ pub fn Theme.label(t: Theme) -> str {
 @derive(Copy, Eq)
 pub enum Cadence { Off, Daily, Weekly }
 
-pub fn cadences() -> [Cadence; 3] { [Cadence.Off, .Daily, .Weekly] }
+priv fn cadences() -> [Cadence; 3] { [Cadence.Off, .Daily, .Weekly] }
 pub fn Cadence.name(c: Cadence) -> str {
     match c { .Off => "off", .Daily => "daily", .Weekly => "weekly" }
 }
@@ -25,27 +25,27 @@ pub fn Cadence.label(c: Cadence) -> str {
 /// The lengths of one Pomodoro set, in seconds.
 @derive(Copy, Eq)
 pub struct Plan {
-    focus: i64 = 2700
-    short_rest: i64 = 600
-    long_rest: i64 = 1800
-    cycles: i64 = 2
+    pub focus: i64 = 2700
+    pub short_rest: i64 = 600
+    pub long_rest: i64 = 1800
+    pub cycles: i64 = 2
 }
 
 @derive(Eq)
 pub struct Settings {
-    theme: Theme = .System
-    plan: Plan = Plan {}
-    toggle_shortcut: str = "Command+Shift+Space"
-    reset_shortcut: str = "Command+Shift+Backspace"
-    reminder: bool = true
-    reminder_time: i64 = 1230
-    snooze: i64 = 15
-    launch_at_login: bool = false
-    tray: bool = false
-    backup: Cadence = .Off
-    nutrition: CategoryStyle = CategoryStyle { label: "Nutrition", color: 0x78C500, icon: .Utensils }
-    productivity: CategoryStyle = CategoryStyle { label: "Productivity", color: 0x04C7DD, icon: .Zap }
-    fitness: CategoryStyle = CategoryStyle { label: "Fitness", color: 0xFF2D55, icon: .Dumbbell }
+    pub theme: Theme = .System
+    pub plan: Plan = Plan {}
+    pub toggle_shortcut: str = "Command+Shift+Space"
+    pub reset_shortcut: str = "Command+Shift+Backspace"
+    pub reminder: bool = true
+    pub reminder_time: i64 = 1230
+    pub snooze: i64 = 15
+    pub launch_at_login: bool = false
+    pub tray: bool = false
+    pub backup: Cadence = .Off
+    pub nutrition: CategoryStyle = CategoryStyle { label: "Nutrition", color: 0x78C500, icon: .Utensils }
+    pub productivity: CategoryStyle = CategoryStyle { label: "Productivity", color: 0x04C7DD, icon: .Zap }
+    pub fitness: CategoryStyle = CategoryStyle { label: "Fitness", color: 0xFF2D55, icon: .Dumbbell }
 }
 
 pub fn Settings.style(s: Settings, c: Category) -> CategoryStyle {
@@ -61,7 +61,7 @@ pub fn Settings.restyle(mut s: Settings, c: Category, move style: CategoryStyle)
 }
 
 /// One bad category falls back to the default look for all three, as in the Electron app.
-fn decode_styles(mut s: Settings, text: str) {
+priv fn decode_styles(mut s: Settings, text: str) {
     let raw = std.json.decode<StoredStyles>(text) catch { std.json.Bad { .. } => return }
     let .Some(fitness) = raw.fitness.decode() else { return }
     let .Some(nutrition) = raw.nutrition.decode() else { return }
@@ -74,7 +74,7 @@ fn decode_styles(mut s: Settings, text: str) {
 @derive(Copy, Eq)
 pub enum Field { Cycles, Focus, ShortRest, LongRest, Snooze, ToggleShortcut, ResetShortcut, Label(Category) }
 
-pub struct Problem { field: Field, text: str }
+pub struct Problem { pub field: Field, pub text: str }
 
 /// Everything a form can get wrong. Settings with no problems can be saved.
 pub fn Settings.problems(s: Settings) -> Vec<Problem> {
@@ -103,12 +103,12 @@ pub fn Settings.problems(s: Settings) -> Vec<Problem> {
     found
 }
 
-const BAD_SHORTCUT: str = "Global shortcuts must use a supported accelerator like Command+Shift+Space."
+priv const BAD_SHORTCUT: str = "Global shortcuts must use a supported accelerator like Command+Shift+Space."
 
-fn length_ok(seconds: i64) -> bool { seconds >= 1 && seconds <= 3600 }
+priv fn length_ok(seconds: i64) -> bool { seconds >= 1 && seconds <= 3600 }
 
 @derive(sql.Row)
-struct StoredSettings {
+priv struct StoredSettings {
     pub theme: str
     pub cycles: i64
     pub focus: i64

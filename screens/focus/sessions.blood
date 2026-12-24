@@ -1,7 +1,7 @@
 namespace zucchini
 
 /// The last runs of the timer, newest first.
-fn sessions_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+pub fn sessions_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let inner = w - CARD_PAD * 2.0
     let (shape, p) = card(mut v, p)
     v.col("sessions", shape) { mut v =>
@@ -19,7 +19,7 @@ fn sessions_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     }
 }
 
-fn no_sessions(mut v: ui.View<Msg>, p: Palette) {
+priv fn no_sessions(mut v: ui.View<Msg>, p: Palette) {
     let style = v.style(ui.Style { border: .Some(ink(p.border)), border_w: 1.0, radius: 20.0, pad: ui.Insets.xy(16.0, 40.0) })
     v.col("empty", ui.Box { style, gap: 4.0 }) { mut v =>
         line_in(mut v, "text", "No completed focus sessions yet.", .Fill, BODY, p.muted_text, .Center)
@@ -27,7 +27,7 @@ fn no_sessions(mut v: ui.View<Msg>, p: Palette) {
     }
 }
 
-fn run_card(mut v: ui.View<Msg>, view: RunView, open: bool, w: f32, p: Palette) {
+priv fn run_card(mut v: ui.View<Msg>, view: RunView, open: bool, w: f32, p: Palette) {
     let run = view.run
     let fill = p.mix(p.muted, 0.2)
     let style = v.style(framed(fill, p.mix(p.border, 0.6), 14.0, ui.Insets.all(17.0)))
@@ -58,7 +58,7 @@ fn run_card(mut v: ui.View<Msg>, view: RunView, open: bool, w: f32, p: Palette) 
     }
 }
 
-fn run_timeline(mut v: ui.View<Msg>, run: FocusRun, w: f32, p: Palette) {
+priv fn run_timeline(mut v: ui.View<Msg>, run: FocusRun, w: f32, p: Palette) {
     let style = v.style(ui.Style { bg: .Some(ink(p.mix(p.muted, 0.7))), radius: 6.0, clip_children: true })
     let scale = w / run.span.to_f32()
     v.stack("timeline", ui.Box { style, h: .Fixed { pt: 12.0 } }) { mut v =>
@@ -76,7 +76,7 @@ fn run_timeline(mut v: ui.View<Msg>, run: FocusRun, w: f32, p: Palette) {
     }
 }
 
-fn entry_row(mut v: ui.View<Msg>, i: u64, row: EntryRow, p: Palette) {
+priv fn entry_row(mut v: ui.View<Msg>, i: u64, row: EntryRow, p: Palette) {
     let fill = p.mix(p.background, 0.7)
     let style = v.style(framed(fill, p.mix(p.border, 0.5), 14.0, ui.Insets.xy(13.0, 9.0)))
     let p = p.on(fill)

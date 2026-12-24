@@ -21,7 +21,7 @@ pub fn Mark.done(m: Mark) -> bool { m.count >= m.target }
 /// Progress past the target does not make up for other habits.
 pub fn Mark.score(m: Mark) -> Score { Score { done: std.num.min(m.count, m.target), total: m.target } }
 
-const MARKS: str = """
+pub const MARKS: str = """
     SELECT habit_id AS habit, habit_name AS name, habit_category AS category, frequency, habit_sort_order AS "order",
       habit_target_count AS target, completed_count AS count, completed, completed_at AS finished,
       period_start AS start, period_end AS "end"
@@ -29,7 +29,7 @@ const MARKS: str = """
 """
 
 /// Periods that ended in the span, oldest first.
-pub fn marks_ending(span: Period) -> Vec<Mark> needs { sql.Db } fails { sql.Error } {
+priv fn marks_ending(span: Period) -> Vec<Mark> needs { sql.Db } fails { sql.Error } {
     sql.query_as<Mark>("$MARKS WHERE period_end BETWEEN ? AND ? ORDER BY period_end, habit_sort_order, habit_id",
         [sql.text(span.start.key()), sql.text(span.end.key())])?
 }
@@ -48,7 +48,7 @@ pub fn by_habit(marks: [Mark]) -> Vec<Vec<Mark>> {
     groups
 }
 
-fn score_in(marks: [Mark], span: Period) -> Score {
+pub fn score_in(marks: [Mark], span: Period) -> Score {
     let sum = Score {}
     for m in marks { if span.has(m.end) { sum.merge(m.score()) } }
     sum
@@ -90,18 +90,18 @@ pub fn focus_days(span: Period) -> Vec<FocusDay> needs { sql.Db } fails { sql.Er
 }
 
 /// Everything recorded in a span of days.
-struct Records { marks: Vec<Mark>, days: Vec<Summary>, focus: Vec<FocusDay> }
+pub struct Records { pub marks: Vec<Mark>, pub days: Vec<Summary>, pub focus: Vec<FocusDay> }
 
-fn records(span: Period) -> Records needs { sql.Db } fails { sql.Error } {
+pub fn records(span: Period) -> Records needs { sql.Db } fails { sql.Error } {
     Records { marks: marks_ending(span)?, days: summaries(span)?, focus: focus_days(span)? }
 }
 
-fn Records.minutes(r: Records, span: Period) -> i64 {
+pub fn Records.minutes(r: Records, span: Period) -> i64 {
     let seconds = 0i64
     for f in r.focus { if span.has(f.date) { seconds += f.seconds } }
     focus_minutes(seconds)
 }
 
-fn Records.count(r: Records, span: Period, keep: |Summary| -> bool) -> i64 {
+pub fn Records.count(r: Records, span: Period, keep: |Summary| -> bool) -> i64 {
     count_if(r.days, |d| span.has(d.date) && keep(d)).to_i64()
 }

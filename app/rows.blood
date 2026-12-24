@@ -26,7 +26,7 @@ pub fn Board.habit(b: Board, id: i64) -> Option<Routine> {
     b.today.habits.find_index(|h| h.id == id).map({ move i => b.today.habits[i].clone() })
 }
 
-fn Board.row_done(b: Board, row: Row) -> bool {
+priv fn Board.row_done(b: Board, row: Row) -> bool {
     match row {
         .Habit(id) => match b.habit(id) { .Some(h) => h.done(), .None => false }
         .Carry { habit, source } => b.today.carried.any(|k| k.id == habit && k.source == source && k.done)

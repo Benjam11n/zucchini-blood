@@ -1,10 +1,10 @@
 namespace zucchini
 
-fn preset_colors() -> [u32; 12] {
+priv fn preset_colors() -> [u32; 12] {
     [0xFF2D55, 0xFF3B30, 0xFF9500, 0xFFCC00, 0x78C500, 0x34C759, 0x04C7DD, 0x007AFF, 0x5856D6, 0xAF52DE, 0xA2845E, 0x8E8E93]
 }
 
-fn category_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+pub fn category_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let s = app.settings
     let base = Settings {}
     let plain = Settings {
@@ -29,13 +29,13 @@ fn category_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
 }
 
 /// The settings with another look for one category.
-fn Settings.styled(s: Settings, c: Category, move style: CategoryStyle) -> Settings {
+pub fn Settings.styled(s: Settings, c: Category, move style: CategoryStyle) -> Settings {
     let next = s.clone()
     next.restyle(c, move style)
     next
 }
 
-fn category_item(app: App, mut v: ui.View<Msg>, c: Category, w: f32, p: Palette) {
+priv fn category_item(app: App, mut v: ui.View<Msg>, c: Category, w: f32, p: Palette) {
     let s = app.settings
     let look = s.style(c)
     let accent = readable(look.color)
@@ -77,7 +77,7 @@ fn category_item(app: App, mut v: ui.View<Msg>, c: Category, w: f32, p: Palette)
 }
 
 /// A text box that looks like plain text until it is used.
-fn quiet_box(mut v: ui.View<Msg>, p: Palette) -> ui.FieldSpec {
+priv fn quiet_box(mut v: ui.View<Msg>, p: Palette) -> ui.FieldSpec {
     let t = LARGE.cut(.Medium)
     let fill = p.input_fill()
     let style = ui.Style {
@@ -87,7 +87,7 @@ fn quiet_box(mut v: ui.View<Msg>, p: Palette) -> ui.FieldSpec {
     ui.FieldSpec { h: .Fixed { pt: 32.0 }, style: v.style(style) }
 }
 
-fn swatch(mut v: ui.View<Msg>, color: u32, p: Palette) {
+priv fn swatch(mut v: ui.View<Msg>, color: u32, p: Palette) {
     v.rect("swatch", ui.Box {
         style: v.style(framed(color, over(color, p.foreground, 0.3), 8.0))
         w: .Fixed { pt: 16.0 }, h: .Fixed { pt: 16.0 }
@@ -96,7 +96,7 @@ fn swatch(mut v: ui.View<Msg>, color: u32, p: Palette) {
 }
 
 @inline
-fn panel_button(
+priv fn panel_button(
     mut v: ui.View<Msg>,
     key: str,
     label: str,
@@ -120,13 +120,13 @@ fn panel_button(
 }
 
 /// The box around the choices for a color or icon.
-fn panel_box(mut v: ui.View<Msg>, p: Palette) -> ui.Box {
+priv fn panel_box(mut v: ui.View<Msg>, p: Palette) -> ui.Box {
     ui.Box { style: v.style(framed(p.mix(p.background, 0.7), p.mix(p.border, 0.6), 14.0, ui.Insets.all(13.0))) }
 }
 
-fn columns_in(w: f32, side: f32, gap: f32) -> u64 { std.num.max(((w - 26.0 + gap) / (side + gap)).to_u64(), 1u64) }
+priv fn columns_in(w: f32, side: f32, gap: f32) -> u64 { std.num.max(((w - 26.0 + gap) / (side + gap)).to_u64(), 1u64) }
 
-fn color_panel(app: App, mut v: ui.View<Msg>, c: Category, w: f32, p: Palette) {
+priv fn color_panel(app: App, mut v: ui.View<Msg>, c: Category, w: f32, p: Palette) {
     let s = app.settings
     let look = s.style(c)
     let shape = panel_box(mut v, p)
@@ -148,7 +148,7 @@ fn color_panel(app: App, mut v: ui.View<Msg>, c: Category, w: f32, p: Palette) {
     }
 }
 
-fn icon_panel(app: App, mut v: ui.View<Msg>, c: Category, w: f32, p: Palette) {
+priv fn icon_panel(app: App, mut v: ui.View<Msg>, c: Category, w: f32, p: Palette) {
     let s = app.settings
     let look = s.style(c)
     let shape = panel_box(mut v, p)

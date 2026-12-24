@@ -9,7 +9,7 @@ pub struct Goal {
 }
 
 @derive(Copy)
-pub struct GoalProgress { goal: Goal, minutes: i64 }
+pub struct GoalProgress { pub goal: Goal, pub minutes: i64 }
 
 pub fn GoalProgress.done(g: GoalProgress) -> bool { g.minutes >= g.goal.target }
 
@@ -38,7 +38,7 @@ pub fn goals_on(day: Date) -> Vec<Goal> needs { sql.Db } fails { sql.Error } {
     newest
 }
 
-pub fn minutes_in(span: Period) -> i64 needs { sql.Db } fails { sql.Error } {
+priv fn minutes_in(span: Period) -> i64 needs { sql.Db } fails { sql.Error } {
     focus_minutes(sql.scalar<i64>("""
         SELECT coalesce(sum(duration_seconds),0) FROM focus_sessions WHERE completed_date BETWEEN ? AND ?
     """, [sql.text(span.start.key()), sql.text(span.end.key())])?)

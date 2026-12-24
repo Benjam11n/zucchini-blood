@@ -5,7 +5,7 @@ pub enum Category { Nutrition, Productivity, Fitness }
 
 pub fn categories() -> [Category; 3] { [Category.Nutrition, .Productivity, .Fitness] }
 
-fn ring_order() -> [Category; 3] { [.Fitness, .Nutrition, .Productivity] }
+pub fn ring_order() -> [Category; 3] { [.Fitness, .Nutrition, .Productivity] }
 
 pub fn Category.name(c: Category) -> str {
     match c { .Nutrition => "nutrition", .Productivity => "productivity", .Fitness => "fitness" }
@@ -23,13 +23,13 @@ impl sql.FromVal for Category {
 
 @derive(Eq)
 pub struct CategoryStyle {
-    label: str
-    color: u32
-    icon: Icon
+    pub label: str
+    pub color: u32
+    pub icon: Icon
 }
 
 /// The icons to choose from, with the names the Electron app stores.
-const CATEGORY_ICONS: [(Icon, str); 22] = [
+priv const CATEGORY_ICONS: [(Icon, str); 22] = [
     (.Utensils, "utensils"), (.Apple, "apple"), (.Zap, "zap"), (.Brain, "brain"), (.Dumbbell, "dumbbell")
     (.HeartPulse, "heartPulse"), (.Book, "book"), (.Code, "code"), (.Music, "music"), (.Palette, "palette")
     (.Camera, "camera"), (.PenTool, "penTool"), (.Moon, "moon"), (.Coffee, "coffee"), (.Droplet, "droplet")
@@ -44,25 +44,25 @@ pub fn icon_label(icon: Icon) -> str {
     if icon == .HeartPulse { "Heart Pulse" } else { "${upper(id[0..1].clone())}${id[1..id.len()]}" }
 }
 
-fn icon_id(icon: Icon) -> str {
+priv fn icon_id(icon: Icon) -> str {
     let at = CATEGORY_ICONS.find_index(|each| each.0 == icon) ?? 0
     CATEGORY_ICONS[at].1
 }
 
 @derive(std.Json)
-struct StoredStyle { color: str, icon: str, label: str }
+pub struct StoredStyle { pub color: str, pub icon: str, pub label: str }
 
 @derive(std.Json)
-struct StoredStyles { fitness: StoredStyle, nutrition: StoredStyle, productivity: StoredStyle }
+pub struct StoredStyles { pub fitness: StoredStyle, pub nutrition: StoredStyle, pub productivity: StoredStyle }
 
-fn StoredStyle.decode(s: StoredStyle) -> Option<CategoryStyle> {
+pub fn StoredStyle.decode(s: StoredStyle) -> Option<CategoryStyle> {
     let .Some(color) = parse_hex(s.color) else { return .None }
     if !valid_name(s.label, 24) { return .None }
     let .Some(at) = CATEGORY_ICONS.find_index(|each| each.1 == s.icon) else { return .None }
     .Some(CategoryStyle { label: s.label.trim().clone(), color, icon: CATEGORY_ICONS[at].0 })
 }
 
-fn encode_style(s: CategoryStyle) -> StoredStyle {
+pub fn encode_style(s: CategoryStyle) -> StoredStyle {
     StoredStyle { color: hex(s.color), icon: icon_id(s.icon).clone(), label: s.label.trim().clone() }
 }
 
@@ -76,7 +76,7 @@ pub fn hex(color: u32) -> str {
     out
 }
 
-pub fn parse_hex(text: str) -> Option<u32> {
+priv fn parse_hex(text: str) -> Option<u32> {
     if text.len() != 7 || text.byte(0) != '#' { return .None }
     let color: u32 = 0
     for i in 1..7 {

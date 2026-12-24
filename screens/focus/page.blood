@@ -1,6 +1,6 @@
 namespace zucchini
 
-fn draw_focus(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+pub fn draw_focus(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     v.col("focus", ui.Box { gap: 24.0 }) { mut v =>
         if app.focus.fault {
             fault_banner(mut v, "Could not save that focus session. New sessions will keep working.", w, p)
@@ -10,13 +10,13 @@ fn draw_focus(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     }
 }
 
-fn fault_banner(mut v: ui.View<Msg>, text: str, w: f32, p: Palette) {
+priv fn fault_banner(mut v: ui.View<Msg>, text: str, w: f32, p: Palette) {
     v.col("fault", ui.Box {
         style: v.style(framed(p.mix(p.destructive, 0.08), p.mix(p.destructive, 0.25), 20.0, ui.Insets.xy(16.0, 12.0)))
     }) { mut v => paragraph(mut v, "text", text, w - 32.0, BODY, p.destructive) }
 }
 
-fn timer_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+priv fn timer_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let timer = app.focus.timer
     let left = timer.left(app.at.ms)
     let inner = w - CARD_PAD * 2.0
@@ -45,9 +45,9 @@ fn timer_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     }
 }
 
-fn Timer.final_minute(t: Timer, left: i64) -> bool { t.running() && left <= 60_000 }
+pub fn Timer.final_minute(t: Timer, left: i64) -> bool { t.running() && left <= 60_000 }
 
-fn phase_badge(mut v: ui.View<Msg>, t: Timer, left: i64, p: Palette) {
+priv fn phase_badge(mut v: ui.View<Msg>, t: Timer, left: i64, p: Palette) {
     let (label, fill, text) = match t.stage {
         .Break { kind, .. } => if t.final_minute(left) {
             ("1 min left", p.mix(p.destructive, p.pick_f(0.1, 0.2)), p.destructive)
@@ -60,7 +60,7 @@ fn phase_badge(mut v: ui.View<Msg>, t: Timer, left: i64, p: Palette) {
 }
 
 /// The time that is left, or the length of the next focus block to edit while the timer is idle.
-fn big_clock(app: App, mut v: ui.View<Msg>, left: i64, p: Palette) {
+priv fn big_clock(app: App, mut v: ui.View<Msg>, left: i64, p: Palette) {
     let size = std.num.clamp(v.vp().w * 0.12, 64.0, 112.0)
     if app.focus.timer.stage is .Idle {
         let t = Type { size, line: size * 1.35, face: .BoldTimer }
@@ -74,7 +74,7 @@ fn big_clock(app: App, mut v: ui.View<Msg>, left: i64, p: Palette) {
 }
 
 /// One full set as a colored bar: focus blocks with short breaks between, then a long break.
-fn roadmap(mut v: ui.View<Msg>, t: Timer, plan: Plan, w: f32, p: Palette) {
+priv fn roadmap(mut v: ui.View<Msg>, t: Timer, plan: Plan, w: f32, p: Palette) {
     let style = v.style(framed(p.mix(p.background, 0.4), p.mix(p.border, 0.6), 20.0, ui.Insets.all(11.0)))
     let p = p.on(p.mix(p.background, 0.4))
     let stops = plan.stops()
@@ -106,10 +106,10 @@ fn roadmap(mut v: ui.View<Msg>, t: Timer, plan: Plan, w: f32, p: Palette) {
     }
 }
 
-fn rounded_minutes(seconds: i64) -> str { "${(seconds + 30) / 60}m" }
+priv fn rounded_minutes(seconds: i64) -> str { "${(seconds + 30) / 60}m" }
 
 /// Seconds from the start of a set to the end of each block and break in it.
-fn Plan.stops(plan: Plan) -> Vec<i64> {
+priv fn Plan.stops(plan: Plan) -> Vec<i64> {
     let stops: Vec<i64> = []
     let at: i64 = 0
     for i in 1..plan.cycles + 1 {
@@ -122,7 +122,7 @@ fn Plan.stops(plan: Plan) -> Vec<i64> {
 }
 
 /// Which part of the set the timer is in.
-fn Timer.stop(t: Timer, plan: Plan) -> u64 {
+priv fn Timer.stop(t: Timer, plan: Plan) -> u64 {
     match t.stage {
         .Break { kind: .Long, .. } => (plan.cycles * 2 - 1).to_u64()
         .Break { .. } => (std.num.max(t.cycles, 1) * 2 - 1).to_u64()
@@ -130,14 +130,14 @@ fn Timer.stop(t: Timer, plan: Plan) -> u64 {
     }
 }
 
-fn option_box(mut v: ui.View<Msg>, p: Palette) -> ui.Box {
+priv fn option_box(mut v: ui.View<Msg>, p: Palette) -> ui.Box {
     ui.Box {
         style: v.style(framed(p.mix(p.background, 0.6), p.mix(p.border, 0.6), 20.0, ui.Insets.xy(13.0, 11.0)))
         h: .Fixed { pt: 83.7 }
     }
 }
 
-fn break_box(mut v: ui.View<Msg>, t: Timer, plan: Plan, p: Palette) {
+priv fn break_box(mut v: ui.View<Msg>, t: Timer, plan: Plan, p: Palette) {
     let shape = option_box(mut v, p)
     let long = t.stage is .Break { kind: .Long, .. } || t.cycles + 1 >= plan.cycles
     v.col("breaks", ui.Box { gap: 5.0, ..shape }) { mut v =>
@@ -148,7 +148,7 @@ fn break_box(mut v: ui.View<Msg>, t: Timer, plan: Plan, p: Palette) {
     }
 }
 
-fn cycles_box(mut v: ui.View<Msg>, s: Settings, p: Palette) {
+priv fn cycles_box(mut v: ui.View<Msg>, s: Settings, p: Palette) {
     let shape = option_box(mut v, p)
     let n = s.plan.cycles
     v.col("cycles", ui.Box { gap: 6.0, ..shape }) { mut v =>
@@ -164,13 +164,13 @@ fn cycles_box(mut v: ui.View<Msg>, s: Settings, p: Palette) {
     }
 }
 
-fn Settings.with_cycles(s: Settings, cycles: i64) -> Settings {
+priv fn Settings.with_cycles(s: Settings, cycles: i64) -> Settings {
     let next = s.clone()
     next.plan.cycles = cycles
     next
 }
 
-fn timer_actions(mut v: ui.View<Msg>, t: Timer, p: Palette) {
+priv fn timer_actions(mut v: ui.View<Msg>, t: Timer, p: Palette) {
     let big = Look { size: .Large, w: .Fixed { pt: 144.0 } }
     v.row("actions", ui.Box { w: .Hug, gap: 10.0 }) { mut v =>
         if t.running() {

@@ -21,7 +21,17 @@ The app has its own database, `~/Library/Application Support/Zucchini Blood/zucc
 
 ## Layout
 
-The files at the root hold the rules and the SQL, and know nothing of windows. `kit/` draws general parts such as buttons and charts, `screens/` draws the pages, and `app/` holds the state, the messages and the main loop. `native/mac.m` has what the toolkit lacks: tray, notifications, dialogs and login item. `dev/` has tools to draw pages without a window, run scripted clicks and compare the rules with the Electron service (`tools/parity/check.py`).
+| Folder | What is in it |
+| --- | --- |
+| `rules/` | Habits, streaks, goals, the timer, reminders, reviews and settings, each with its queries. Knows nothing of windows. |
+| `store/` | The database connection, migrations, backups and the CSV export. |
+| `app/` | The state, the messages, and what happens for each of them. |
+| `screens/` | The pages and dialogs. Pages with several parts have a folder. |
+| `kit/` | General parts such as buttons, cards and charts, and the colors and type. |
+| `native/` | What the toolkit lacks: tray, notifications, file dialogs, login item, and the bridge to SQLite. |
+| `dev/` | A tool to draw pages without a window, run scripted clicks and replay commands. `tools/parity/check.py` uses it to compare the rules with the Electron service. |
+
+`main.blood` opens the data and runs the loop. Tests are beside what they test, in `*_tests.blood`.
 
 ## Differences
 

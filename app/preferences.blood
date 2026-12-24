@@ -1,17 +1,17 @@
 namespace zucchini
 
 /// How long the settings rest before they are saved, in milliseconds.
-const SAVE_DELAY: i64 = 600
+priv const SAVE_DELAY: i64 = 600
 
 /// Shows changed settings and saves them soon, unless something in them is wrong.
-fn App.change(mut app: App, move settings: Settings) {
+pub fn App.change(mut app: App, move settings: Settings) {
     app.settings = move settings
     app.prefs.failed = false
     app.prefs.due = if app.settings == app.prefs.saved || !app.settings.problems().is_empty() { .None }
         else { .Some(app.at.ms + SAVE_DELAY) }
 }
 
-fn App.store_settings(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs } fails { sql.Error } {
+pub fn App.store_settings(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs } fails { sql.Error } {
     app.prefs.due = .None
     app.prefs.failed = (try save_settings(app.settings)) is .Err(_)
     if app.prefs.failed { return }
@@ -20,7 +20,7 @@ fn App.store_settings(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs }
 }
 
 /// Brings the timer, the menu bar, the login items and the reminders in line with the saved settings.
-fn App.apply_settings(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs } fails { sql.Error } {
+pub fn App.apply_settings(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs } fails { sql.Error } {
     let s = app.prefs.saved.clone()
     if app.focus.timer.stage is .Idle { app.focus.timer.length = s.plan.focus * 1000 }
     let icon = "${app.paths.images()}/${Picture.Logo.file()}"
@@ -30,11 +30,11 @@ fn App.apply_settings(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs }
     app.make_up()?
 }
 
-fn App.type_quota(mut app: App, f: Frequency, move text: Option<str>) {
+pub fn App.type_quota(mut app: App, f: Frequency, move text: Option<str>) {
     if f == .Weekly { app.prefs.weekly = move text } else { app.prefs.monthly = move text }
 }
 
-fn App.save_quota(mut app: App, f: Frequency) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+pub fn App.save_quota(mut app: App, f: Frequency) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
     let typed = if f == .Weekly { app.prefs.weekly.clone() } else { app.prefs.monthly.clone() }
     let minutes = number(typed ?? "") ?? 0
     if !goal_ok(f, minutes) { return }
@@ -42,12 +42,12 @@ fn App.save_quota(mut app: App, f: Frequency) needs { sql.Db, Mac, std.sys.Fs, s
     app.type_quota(f, .None)
 }
 
-fn App.pick_color(mut app: App, c: Category) needs { Mac } {
+pub fn App.pick_color(mut app: App, c: Category) needs { Mac } {
     app.prefs.coloring = .Some(c)
     Mac.pick_color(app.settings.style(c).color.to_i32())
 }
 
-fn App.set_picked_color(mut app: App, color: u32) {
+pub fn App.set_picked_color(mut app: App, color: u32) {
     let .Some(c) = app.prefs.coloring else { return }
     app.change(app.settings.styled(c, CategoryStyle { color, ..app.settings.style(c) }))
 }

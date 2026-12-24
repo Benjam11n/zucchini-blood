@@ -1,7 +1,7 @@
 namespace zucchini
 
 @derive(sql.Row)
-struct Recorded { pub created_at: i64, pub hash: str }
+priv struct Recorded { pub created_at: i64, pub hash: str }
 
 /// Apply the same journal that shipped with Electron. Never execute SQL from a backup.
 pub fn migrate(folder: str) needs { sql.Db, std.sys.Fs } fails { sql.Error } {

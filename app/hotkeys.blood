@@ -2,18 +2,18 @@ namespace zucchini
 
 /// The shortcuts that work outside the app: what the system knows of the settings.
 pub struct Shortcuts {
-    toggle: Hotkey = Hotkey {}
-    reset: Hotkey = Hotkey {}
+    pub toggle: Hotkey = Hotkey {}
+    pub reset: Hotkey = Hotkey {}
 }
 
 /// `wanted` is what was last asked for, and `active` what works.
-pub struct Hotkey { wanted: str = "", active: str = "" }
+pub struct Hotkey { pub wanted: str = "", pub active: str = "" }
 
-const TOGGLE_KEY: u32 = 1
-const RESET_KEY: u32 = 2
+pub const TOGGLE_KEY: u32 = 1
+pub const RESET_KEY: u32 = 2
 
 /// Asks the system for the shortcut in the settings. When another app has it, the last one stays.
-fn Hotkey.follow(mut key: Hotkey, mut w: ui.Window, id: u32, wanted: str) needs { ui.WindowHost } {
+pub fn Hotkey.follow(mut key: Hotkey, mut w: ui.Window, id: u32, wanted: str) needs { ui.WindowHost } {
     if key.wanted == wanted { return }
     key.wanted = wanted.clone()
     if !key.active.is_empty() { let _ = w.unregister_hotkey(id) }
@@ -21,7 +21,7 @@ fn Hotkey.follow(mut key: Hotkey, mut w: ui.Window, id: u32, wanted: str) needs 
     else if !register(mut w, id, key.active) { key.active = "" }
 }
 
-fn register(mut w: ui.Window, id: u32, text: str) -> bool needs { ui.WindowHost } {
+priv fn register(mut w: ui.Window, id: u32, text: str) -> bool needs { ui.WindowHost } {
     let .Some(s) = parse_shortcut(text) else { return false }
     w.register_hotkey(id, s.key.code(), ui.Mods { cmd: s.command, shift: s.shift, opt: s.option, ctrl: s.control })
 }
@@ -34,12 +34,12 @@ pub fn Hotkey.problem(key: Hotkey) -> Option<str> {
 }
 
 /// The codes macOS uses for the letters and digits, in the order "abc…z", "012…9".
-const LETTERS: [u32; 26] = [0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6]
-const DIGITS: [u32; 10] = [29, 18, 19, 20, 21, 23, 22, 26, 28, 25]
+priv const LETTERS: [u32; 26] = [0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6]
+priv const DIGITS: [u32; 10] = [29, 18, 19, 20, 21, 23, 22, 26, 28, 25]
 /// F1 to F20. Later ones have no code on macOS.
-const FUNCTIONS: [u32; 20] = [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90]
+priv const FUNCTIONS: [u32; 20] = [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90]
 
-fn Key.code(key: Key) -> u32 {
+priv fn Key.code(key: Key) -> u32 {
     match key {
         .Char(c) => if c >= 97 { LETTERS[(c - 97).to_u64()] } else { DIGITS[(c - 48).to_u64()] }
         .Function(n) => FUNCTIONS[std.num.min(n.to_u64(), 20) - 1]

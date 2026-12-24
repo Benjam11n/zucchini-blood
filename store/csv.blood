@@ -3,14 +3,14 @@ namespace zucchini
 pub fn csv_name(day: Date) -> str { "zucchini-csv-export-${day.key().replace("-", "")}" }
 
 /// A leading quote keeps spreadsheets from running text as a formula.
-fn csv_text(s: str) -> str {
+pub fn csv_text(s: str) -> str {
     let risky = s.len() > 0 && "=+-@\t\r".contains(s[0..s.floor_char_boundary(1)]) && s.byte(0) < 128
     let text = if risky { "'$s" } else { s.clone() }
     if !(text.contains(",") || text.contains("\"") || text.contains("\n") || text.contains("\r")) { return text }
     "\"${text.replace("\"", "\"\"")}\""
 }
 
-fn csv_cell(v: sql.Val) -> str {
+pub fn csv_cell(v: sql.Val) -> str {
     match v {
         .Text(s) => csv_text(s)
         .Int(n) => "$n"

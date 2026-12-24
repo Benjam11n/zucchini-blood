@@ -5,11 +5,11 @@ pub enum Key { Char(u8), Function(u8), Backspace, Delete, Down, End, Enter, Esca
 
 @derive(Copy, Eq)
 pub struct Shortcut {
-    command: bool = false
-    control: bool = false
-    option: bool = false
-    shift: bool = false
-    key: Key = .Space
+    pub command: bool = false
+    pub control: bool = false
+    pub option: bool = false
+    pub shift: bool = false
+    pub key: Key = .Space
 }
 
 /// Reads an Electron accelerator such as "Command+Shift+Space".
@@ -36,7 +36,7 @@ pub fn parse_shortcut(text: str) -> Option<Shortcut> {
     .Some(Shortcut { key: found, ..s })
 }
 
-fn parse_key(token: str) -> Option<Key> {
+priv fn parse_key(token: str) -> Option<Key> {
     let named: Option<Key> = match token {
         "backspace" => .Some(.Backspace)
         "delete" => .Some(.Delete)

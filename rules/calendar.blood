@@ -2,13 +2,13 @@ namespace zucchini
 
 /// A local calendar day is an ordinal, independent of the length of the local day.
 @derive(Copy, Eq, Ord, Hash, Show)
-pub struct Date { days: i64 }
+pub struct Date { pub days: i64 }
 
 @derive(Copy)
 pub struct Moment {
-    date: Date
-    ms: i64
-    minute: i64
+    pub date: Date
+    pub ms: i64
+    pub minute: i64
 }
 
 pub fn now() -> Moment needs { std.sys.Clock } fails { std.sys.IoError } {
@@ -28,7 +28,7 @@ pub fn millis(value: str) -> i64 fails { sql.Error } {
 
 /// An instant stored as UTC text, in milliseconds since 1970.
 @derive(Copy, Eq, Ord)
-pub struct Stamp { ms: i64 }
+pub struct Stamp { pub ms: i64 }
 
 impl sql.FromVal for Stamp {
     fn from_val(v: sql.Val) -> Stamp fails { sql.Error } {
@@ -55,7 +55,7 @@ pub fn date(value: str) -> Date fails { sql.Error } {
     Date { days: std.time.days_from_civil(d) }
 }
 
-pub fn Date.civil(d: Date) -> std.time.Date {
+priv fn Date.civil(d: Date) -> std.time.Date {
     std.time.civil_from_days(d.days)
 }
 
@@ -102,7 +102,7 @@ impl sql.FromVal for Frequency {
 }
 
 @derive(Copy, Eq)
-pub struct Period { start: Date, end: Date }
+pub struct Period { pub start: Date, pub end: Date }
 
 pub fn Period.has(p: Period, d: Date) -> bool { d.days >= p.start.days && d.days <= p.end.days }
 
@@ -119,7 +119,7 @@ pub fn week_of(d: Date) -> Period { Period { start: d.monday(), end: d.monday().
 /// "Dec 14 - Dec 20"
 pub fn Period.span_label(p: Period) -> str { "${p.start.label("%b")} ${p.start.day()} - ${p.end.label("%b")} ${p.end.day()}" }
 
-fn weekday_name(i: u64) -> str {
+pub fn weekday_name(i: u64) -> str {
     let names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
     names[i].clone()
 }

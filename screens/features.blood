@@ -1,8 +1,8 @@
 namespace zucchini
 
-struct Feature { picture: Picture, eyebrow: str, title: str, text: str }
+priv struct Feature { pub picture: Picture, pub eyebrow: str, pub title: str, pub text: str }
 
-fn features() -> [Feature; 4] {
+priv fn features() -> [Feature; 4] {
     [
         Feature {
             picture: .Habits, eyebrow: "TODAY", title: "Habit-level progress"
@@ -24,7 +24,7 @@ fn features() -> [Feature; 4] {
 }
 
 /// A tour of the app, one picture at a time.
-fn features_dialog(app: App, at: u64, mut v: ui.View<Msg>, p: Palette) {
+pub fn features_dialog(app: App, at: u64, mut v: ui.View<Msg>, p: Palette) {
     let all = features()
     let f = all[at]
     let head = DialogHead { title: "Feature highlights", widest: 460.0 }

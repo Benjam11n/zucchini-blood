@@ -27,13 +27,13 @@ pub fn Page.icon(page: Page) -> Icon {
 
 /// Everything the database knows about today, read after each change.
 pub struct Board {
-    today: Checklist
-    goals: Vec<GoalProgress>
+    pub today: Checklist
+    pub goals: Vec<GoalProgress>
     /// Today and the settled days of the last month, newest first.
-    recent: Vec<PastDay>
+    pub recent: Vec<PastDay>
 }
 
-const RECENT_DAYS: i64 = 32
+priv const RECENT_DAYS: i64 = 32
 
 pub fn board(day: Date) -> Board needs { sql.Db } fails { sql.Error } {
     let today = checklist(day)?
@@ -47,119 +47,119 @@ pub enum WidgetWindow { Closed, Opening, Open }
 
 /// The focus timer and what it recorded lately.
 pub struct FocusState {
-    timer: Timer = Timer {}
-    runs: Vec<RunView> = []
+    pub timer: Timer = Timer {}
+    pub runs: Vec<RunView> = []
     /// Completed blocks and minutes of focus today.
-    loops: i64 = 0
-    minutes: i64 = 0
+    pub loops: i64 = 0
+    pub minutes: i64 = 0
     /// The runs whose details show.
-    open: Vec<str> = []
-    fault: bool = false
-    widget: WidgetWindow = .Closed
+    pub open: Vec<str> = []
+    pub fault: bool = false
+    pub widget: WidgetWindow = .Closed
     /// The bottom left corner of the widget, also while it is closed.
-    place: Option<ui.app.Point> = .None
+    pub place: Option<ui.app.Point> = .None
 }
 
 pub fn FocusState.show_widget(mut focus: FocusState) { if focus.widget == .Closed { focus.widget = .Opening } }
 
 /// What the habit manager is in the middle of.
 pub struct HabitEditor {
-    draft: HabitDraft = HabitDraft {}
+    pub draft: HabitDraft = HabitDraft {}
     /// The habit that was just added, and until when to say so.
-    added: Option<(str, i64)> = .None
+    pub added: Option<(str, i64)> = .None
     /// The habit whose details show, and its name while it is typed.
-    open: Option<i64> = .None
-    name: str = ""
-    drag: Option<Drag> = .None
+    pub open: Option<i64> = .None
+    pub name: str = ""
+    pub drag: Option<Drag> = .None
 }
 
 /// A habit that is being dragged some rows down, or up.
 @derive(Copy)
-pub struct Drag { habit: i64, by: i64 }
+pub struct Drag { pub habit: i64, pub by: i64 }
 
 /// A change that can be taken back until a moment, in milliseconds.
-pub struct Undo { text: str, command: Command, until: i64 }
+pub struct Undo { pub text: str, pub command: Command, pub until: i64 }
 
 /// The settings on screen, which save themselves shortly after a change.
 pub struct Preferences {
-    tab: Tab = .General
-    saved: Settings
-    failed: bool = false
+    pub tab: Tab = .General
+    pub saved: Settings
+    pub failed: bool = false
     /// When to save the changes on screen.
-    due: Option<i64> = .None
-    panels: [Option<Panel>; 3] = [.None; 3]
+    pub due: Option<i64> = .None
+    pub panels: [Option<Panel>; 3] = [.None; 3]
     /// The category whose color the system's color window sets.
-    coloring: Option<Category> = .None
+    pub coloring: Option<Category> = .None
     /// Minutes typed for the weekly and the monthly focus goal.
-    weekly: Option<str> = .None
-    monthly: Option<str> = .None
+    pub weekly: Option<str> = .None
+    pub monthly: Option<str> = .None
     /// What the last action on the data led to.
-    result: Option<DataResult> = .None
-    shortcuts: Shortcuts = Shortcuts {}
+    pub result: Option<DataResult> = .None
+    pub shortcuts: Shortcuts = Shortcuts {}
 }
 
 pub struct HistoryState {
-    reviewing: bool = false
+    pub reviewing: bool = false
     /// The day shown beside the page. Its month is the one listed.
-    date: Date
-    years: Vec<i64> = []
+    pub date: Date
+    pub years: Vec<i64> = []
     /// The tracked days of the year of `date`, newest first.
-    days: Vec<PastDay> = []
-    cells: Vec<Cell> = []
+    pub days: Vec<PastDay> = []
+    pub cells: Vec<Cell> = []
     /// How far the year is scrolled to the right, once the user did so.
-    pan: Option<f32> = .None
-    weeks: Vec<WeekScore> = []
-    review: Option<Review> = .None
+    pub pan: Option<f32> = .None
+    pub weeks: Vec<WeekScore> = []
+    pub review: Option<Review> = .None
 }
 
 /// A message in the corner until a moment, in milliseconds. One without a picture is about an error.
-pub struct Toast { title: str, body: str = "", picture: Option<Picture> = .None, until: i64 }
+pub struct Toast { pub title: str, pub body: str = "", pub picture: Option<Picture> = .None, pub until: i64 }
 
 /// Confetti from a point on the monotonic clock until a moment, in milliseconds.
 @derive(Copy)
-pub struct Party { start_ns: u64, until: i64 }
+pub struct Party { pub start_ns: u64, pub until: i64 }
 
 pub struct App {
-    at: Moment
-    settings: Settings
-    board: Board
-    page: Page = .Today
-    dialog: Option<Dialog> = .None
-    menu: Option<Menu> = .None
+    pub at: Moment
+    pub settings: Settings
+    pub board: Board
+    pub page: Page = .Today
+    pub dialog: Option<Dialog> = .None
+    pub menu: Option<Menu> = .None
     /// The button that was clicked once and waits for a second click.
-    armed: str = ""
-    typing: Option<Typing> = .None
-    undo: Option<Undo> = .None
+    pub armed: str = ""
+    pub typing: Option<Typing> = .None
+    pub undo: Option<Undo> = .None
     /// The past day opened from the days at the top of Today.
-    past: Option<DayDetail> = .None
+    pub past: Option<DayDetail> = .None
     /// The row of Today that the arrow keys start from.
-    cursor: Option<Row> = .None
+    pub cursor: Option<Row> = .None
     /// Whether the cursor shows, which it does until the pointer is used.
-    pointing: bool = false
-    hovered: Option<Row> = .None
-    focus: FocusState = FocusState {}
-    editor: HabitEditor = HabitEditor {}
-    prefs: Preferences
-    range: i64 = 30
-    insights: Option<Insights> = .None
-    history: HistoryState
+    pub pointing: bool = false
+    pub hovered: Option<Row> = .None
+    pub focus: FocusState = FocusState {}
+    pub editor: HabitEditor = HabitEditor {}
+    pub prefs: Preferences
+    pub range: i64 = 30
+    pub insights: Option<Insights> = .None
+    pub history: HistoryState
     /// A finished week whose review the user has not seen.
-    fresh_review: Option<Period> = .None
-    toasts: Vec<Toast> = []
-    party: Option<Party> = .None
+    pub fresh_review: Option<Period> = .None
+    pub toasts: Vec<Toast> = []
+    pub party: Option<Party> = .None
     /// Whether macOS itself is dark.
-    night: bool = true
+    pub night: bool = true
     /// Whether the main window is closed, and whether it has the keyboard.
-    hidden: bool = false
-    active: bool = false
+    pub hidden: bool = false
+    pub active: bool = false
     /// Whether macOS blocks notifications from the app.
-    muted: bool = false
-    paths: Paths = Paths {}
-    memory: Memory = Memory {}
-    reminders: ReminderLog = ReminderLog {}
+    pub muted: bool = false
+    pub paths: Paths = Paths {}
+    pub memory: Memory = Memory {}
+    pub reminders: ReminderLog = ReminderLog {}
     /// The pipe that tells of signals from the system.
-    signals: i32 = -1
-    art: Art = Art {}
+    pub signals: i32 = -1
+    pub art: Art = Art {}
 }
 
 pub fn App.new(at: Moment, settings: Settings, board: Board, timer: Timer) -> App {

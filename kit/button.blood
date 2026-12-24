@@ -9,29 +9,29 @@ pub enum Size { Large, Default, Small, Tiny }
 /// How a button looks. An icon without a label makes a square button.
 @derive(Copy)
 pub struct Look {
-    variant: Variant = .Primary
-    size: Size = .Default
-    icon: Option<Icon> = .None
+    pub variant: Variant = .Primary
+    pub size: Size = .Default
+    pub icon: Option<Icon> = .None
     /// Put the icon behind the label.
-    trailing: bool = false
-    round: bool = false
-    disabled: bool = false
+    pub trailing: bool = false
+    pub round: bool = false
+    pub disabled: bool = false
     /// Replaces the text color.
-    color: Option<u32> = .None
-    w: ui.Sizing = .Hug
+    pub color: Option<u32> = .None
+    pub w: ui.Sizing = .Hug
     /// Replaces the size of the icon.
-    glyph: Option<f32> = .None
+    pub glyph: Option<f32> = .None
     /// Replaces the height.
-    h: Option<f32> = .None
+    pub h: Option<f32> = .None
     /// Replaces the space on both sides of the label.
-    pad: Option<f32> = .None
+    pub pad: Option<f32> = .None
 }
 
 /// The fill, text and border of a button at rest and under the pointer.
 @derive(Copy)
-struct Tone { fill: Option<u32>, hover: u32, text: u32, hover_text: u32, border: Option<u32> }
+priv struct Tone { pub fill: Option<u32>, pub hover: u32, pub text: u32, pub hover_text: u32, pub border: Option<u32> }
 
-fn Variant.tone(variant: Variant, p: Palette) -> Tone {
+priv fn Variant.tone(variant: Variant, p: Palette) -> Tone {
     match variant {
         .Primary => Tone { fill: .Some(p.primary), hover: p.primary, text: p.primary_text, hover_text: p.primary_text, border: .None }
         .Secondary => {
@@ -61,9 +61,9 @@ fn Variant.tone(variant: Variant, p: Palette) -> Tone {
 }
 
 @derive(Copy)
-struct Measure { height: f32, gap: f32, pad: f32, radius: f32, icon: f32, text: Type }
+priv struct Measure { pub height: f32, pub gap: f32, pub pad: f32, pub radius: f32, pub icon: f32, pub text: Type }
 
-fn Size.measure(size: Size) -> Measure {
+priv fn Size.measure(size: Size) -> Measure {
     match size {
         .Large => Measure { height: 44.0, gap: 6.0, pad: 24.0, radius: 16.0, icon: 16.0, text: LARGE.cut(.Medium) }
         .Default => Measure { height: 32.0, gap: 6.0, pad: 11.0, radius: 16.0, icon: 16.0, text: BODY.cut(.Medium) }
@@ -73,11 +73,11 @@ fn Size.measure(size: Size) -> Measure {
 }
 
 /// Text or an icon that changes color with the button it is in.
-fn follow(t: Type, color: u32, hover: u32) -> ui.Style {
+pub fn follow(t: Type, color: u32, hover: u32) -> ui.Style {
     ui.Style { hover_color: .Some(ink(hover)), inherit_hover: true, ..t.style(color) }
 }
 
-fn button_icon<M>(mut v: ui.View<M>, icon: Icon, size: f32, color: u32, hover: u32) {
+priv fn button_icon<M>(mut v: ui.View<M>, icon: Icon, size: f32, color: u32, hover: u32) {
     let style = follow(Type { size, line: size, face: .Icons }, color, hover)
     v.text_box("icon", icon.glyph(), .Fixed { pt: size }, .Fixed { pt: size }, v.style(style))
     v.decorative()
@@ -94,7 +94,7 @@ pub fn icon_button<M>(mut v: ui.View<M>, key: str, name: str, look: Look, p: Pal
 }
 
 /// `label` is drawn, `name` is for assistive technology.
-fn pressable<M>(mut v: ui.View<M>, key: str, label: Option<str>, name: str, look: Look, p: Palette, move msg: M) {
+pub fn pressable<M>(mut v: ui.View<M>, key: str, label: Option<str>, name: str, look: Look, p: Palette, move msg: M) {
     let tone = look.variant.tone(p)
     let m = look.size.measure()
     let glow = if p.dark { 1.25 } else { 1.1 }

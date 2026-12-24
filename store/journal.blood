@@ -1,7 +1,7 @@
 namespace zucchini
 
 /// Drizzle journal order and published hashes for the original, immutable SQL files.
-pub struct Migration { version: i64, file: str, hash: str }
+pub struct Migration { pub version: i64, pub file: str, pub hash: str }
 
 pub fn journal() -> Vec<Migration> {
     [

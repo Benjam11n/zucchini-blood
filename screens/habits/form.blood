@@ -1,12 +1,12 @@
 namespace zucchini
 
 /// The message for a changed form: of the new habit, or of the habit `id`.
-fn changed(id: Option<i64>, move form: HabitDraft) -> Msg {
+pub fn changed(id: Option<i64>, move form: HabitDraft) -> Msg {
     match id { .Some(habit) => .Do(.EditHabit(habit, move form)), .None => .Draft(move form) }
 }
 
 /// The category, frequency and goal of a habit.
-fn habit_options(mut v: ui.View<Msg>, id: Option<i64>, form: HabitDraft, w: f32, s: Settings, p: Palette) {
+pub fn habit_options(mut v: ui.View<Msg>, id: Option<i64>, form: HabitDraft, w: f32, s: Settings, p: Palette) {
     let half = (w - 12.0) / 2.0
     v.col("options", ui.Box { gap: 12.0 }) { mut v =>
         v.row("first", ui.Box { gap: 12.0 }) { mut v =>
@@ -52,7 +52,7 @@ fn habit_options(mut v: ui.View<Msg>, id: Option<i64>, form: HabitDraft, w: f32,
     }
 }
 
-fn target_stepper(mut v: ui.View<Msg>, id: Option<i64>, form: HabitDraft, p: Palette) {
+priv fn target_stepper(mut v: ui.View<Msg>, id: Option<i64>, form: HabitDraft, p: Palette) {
     let n = form.target
     let look = Look { variant: .Outline, size: .Small, glyph: .Some(14.0) }
     v.row("steps", ui.Box { gap: 6.0, align: .Center }) { mut v =>
@@ -65,11 +65,11 @@ fn target_stepper(mut v: ui.View<Msg>, id: Option<i64>, form: HabitDraft, p: Pal
 }
 
 /// A box with an outline, for parts of the habit manager.
-fn manager_box(mut v: ui.View<Msg>, fill: u32, pad: f32, p: Palette) -> ui.StyleId {
+pub fn manager_box(mut v: ui.View<Msg>, fill: u32, pad: f32, p: Palette) -> ui.StyleId {
     v.style(framed(fill, p.mix(p.border, 0.7), 20.0, ui.Insets.all(pad + 1.0)))
 }
 
-fn new_habit_form(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+pub fn new_habit_form(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let form = app.editor.draft
     let style = manager_box(mut v, p.card, 16.0, p)
     let p = p.in_card()

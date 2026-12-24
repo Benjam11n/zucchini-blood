@@ -1,7 +1,7 @@
 namespace zucchini
 
 /// The folders with the user's data and with what ships with the app.
-pub struct Paths { data: str = "", assets: str = "." }
+pub struct Paths { pub data: str = "", pub assets: str = "." }
 
 pub fn Paths.database(p: Paths) -> str { "${p.data}/zucchini.db" }
 pub fn Paths.backups(p: Paths) -> str { "${p.data}/Backups" }
@@ -9,6 +9,6 @@ pub fn Paths.migrations(p: Paths) -> str { "${p.assets}/migrations" }
 pub fn Paths.fonts(p: Paths) -> str { "${p.assets}/assets/fonts" }
 pub fn Paths.images(p: Paths) -> str { "${p.assets}/assets/images" }
 
-fn library_folder() -> str needs { std.sys.Env } {
+pub fn library_folder() -> str needs { std.sys.Env } {
     "${std.sys.home_dir() ?? "."}/Library/Application Support/Zucchini Blood"
 }

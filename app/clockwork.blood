@@ -1,13 +1,13 @@
 namespace zucchini
 
 /// Whether something on screen changes by the second.
-fn App.lively(app: App) -> bool {
+pub fn App.lively(app: App) -> bool {
     app.focus.timer.running() || !app.toasts.is_empty() || app.undo.is_some() || app.party.is_some()
         || app.editor.added.is_some() || app.prefs.due.is_some()
 }
 
 /// Everything that happens because time passes.
-fn App.tick(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+pub fn App.tick(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
     let last = app.at
     app.at = now()?
     app.drop_expired()
@@ -17,7 +17,7 @@ fn App.tick(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs, std.sys.Cl
     app.remind(on_time(app.reminders, app.settings, last, app.at))?
 }
 
-fn App.drop_expired(mut app: App) {
+priv fn App.drop_expired(mut app: App) {
     let now = app.at.ms
     if !app.toasts.is_empty() { app.toasts = [t.clone() for t in app.toasts if t.until > now] }
     if app.undo is .Some(undo) && undo.until <= now { app.undo = .None }
@@ -25,7 +25,7 @@ fn App.drop_expired(mut app: App) {
     if app.editor.added is .Some((_, until)) && until <= now { app.editor.added = .None }
 }
 
-fn App.start_day(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+priv fn App.start_day(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
     settle_days(app.at.date)?
     app.board = board(app.at.date)?
     app.past = .None
@@ -38,7 +38,7 @@ fn App.start_day(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } 
     app.open(page)?
 }
 
-fn App.set_timer(mut app: App, move timer: Timer) needs { sql.Db, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+pub fn App.set_timer(mut app: App, move timer: Timer) needs { sql.Db, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
     save_timer(timer, app.at.ms)?
     let started = timer.running() && !app.focus.timer.running()
     app.focus.timer = move timer
@@ -46,19 +46,19 @@ fn App.set_timer(mut app: App, move timer: Timer) needs { sql.Db, std.sys.Clock 
     app.focus.reload(app.at)?
 }
 
-fn App.toggle_timer(mut app: App) needs { sql.Db, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+pub fn App.toggle_timer(mut app: App) needs { sql.Db, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
     app.at = now()?
     app.set_timer(app.focus.timer.toggle(app.settings.plan, "${app.at.ms}", app.at.ms))?
 }
 
-fn App.reset_timer(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+pub fn App.reset_timer(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
     app.at = now()?
     let session = app.focus.timer.partial(app.at.ms)
     app.set_timer(Timer.idle(app.settings.plan))?
     if session is .Some(s) { app.record(s)? }
 }
 
-fn App.advance_timer(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+priv fn App.advance_timer(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
     let .Some(turn) = app.focus.timer.advance(app.settings.plan, app.at.ms) else { return }
     app.set_timer(turn.timer.clone())?
     app.notify(turn.notice.title, turn.notice.body, "")
@@ -66,7 +66,7 @@ fn App.advance_timer(mut app: App) needs { sql.Db, Mac, std.sys.Fs, std.sys.Cloc
 }
 
 /// The timer goes on even when its session cannot be saved.
-fn App.record(mut app: App, s: Session) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+priv fn App.record(mut app: App, s: Session) needs { sql.Db, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
     let day = local(s.ended.ms)?.date
     app.focus.fault = (try execute(.Record(s.clone(), day), app.at)) is .Err(_)
     app.focus.reload(app.at)?
@@ -74,7 +74,7 @@ fn App.record(mut app: App, s: Session) needs { sql.Db, Mac, std.sys.Fs, std.sys
 }
 
 /// Sends a reminder that is due, unless nothing is left to do today.
-fn App.remind(mut app: App, due: Option<Reminder>) needs { sql.Db, Mac } fails { sql.Error } {
+priv fn App.remind(mut app: App, due: Option<Reminder>) needs { sql.Db, Mac } fails { sql.Error } {
     let .Some(reminder) = due else { return }
     if !closing_today(app.board.today.habits, app.at.date) {
         if app.reminders.snoozed_until.is_some() { app.snooze_until(.None)? }
@@ -83,27 +83,27 @@ fn App.remind(mut app: App, due: Option<Reminder>) needs { sql.Db, Mac } fails {
     app.send_reminder(reminder)?
 }
 
-fn App.send_reminder(mut app: App, reminder: Reminder) needs { sql.Db, Mac } fails { sql.Error } {
+priv fn App.send_reminder(mut app: App, reminder: Reminder) needs { sql.Db, Mac } fails { sql.Error } {
     let notice = reminder.notice(app.settings.snooze)
     app.notify(notice.title, notice.body, reminder.mascot())
     record_reminder(reminder, app.at.ms)?
     app.reminders = app.reminders.sent(reminder, app.at.date)
 }
 
-fn App.snooze_until(mut app: App, until: Option<i64>) needs { sql.Db } fails { sql.Error } {
+pub fn App.snooze_until(mut app: App, until: Option<i64>) needs { sql.Db } fails { sql.Error } {
     set_snooze(until)?
     app.reminders.snoozed_until = until
 }
 
 /// Makes up for reminders and backups that were due while the app could not run.
-fn App.make_up(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs } fails { sql.Error } {
+pub fn App.make_up(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs } fails { sql.Error } {
     app.remind(catch_up(app.reminders, app.settings, app.at))?
     let backup: Option<bool> = try run_backup_if_due(app.settings.backup, app.paths.backups(), app.at.ms)
     if backup.is_none() { app.warn("The automatic backup did not work.") }
 }
 
 /// Reacts to what happened in the menu bar, a notification or the system.
-fn App.answer_signal(mut app: App, mut cmds: ui.Cmds<Msg>) needs { sql.Db, Snapshots, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+pub fn App.answer_signal(mut app: App, mut cmds: ui.Cmds<Msg>) needs { sql.Db, Snapshots, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
     let .Some(signal) = next_signal() else { return }
     match signal {
         .Open => app.come_forward()
@@ -119,7 +119,7 @@ fn App.answer_signal(mut app: App, mut cmds: ui.Cmds<Msg>) needs { sql.Db, Snaps
     }
 }
 
-fn App.come_forward(mut app: App) needs { Mac } {
+priv fn App.come_forward(mut app: App) needs { Mac } {
     app.hidden = false
     Mac.activate()
 }

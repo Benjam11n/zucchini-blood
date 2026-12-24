@@ -8,7 +8,7 @@ impl sql.FromVal for Date {
 }
 
 @derive(Copy, Eq)
-pub struct Weekdays { mask: u8 = 127 }
+pub struct Weekdays { pub mask: u8 = 127 }
 
 pub fn Weekdays.has(w: Weekdays, day: u64) -> bool {
     day < 7 && (w.mask & (1u8 << day.to_u8())) != 0
@@ -65,11 +65,11 @@ pub fn Routine.due(h: Routine, day: Date) -> bool {
 }
 
 pub struct HabitDraft {
-    name: str = ""
-    category: Category = .Productivity
-    frequency: Frequency = .Daily
-    weekdays: Weekdays = Weekdays {}
-    target: i64 = 1
+    pub name: str = ""
+    pub category: Category = .Productivity
+    pub frequency: Frequency = .Daily
+    pub weekdays: Weekdays = Weekdays {}
+    pub target: i64 = 1
 }
 
 pub fn Routine.draft(h: Routine) -> HabitDraft {
@@ -113,11 +113,11 @@ pub fn materialize(day: Date, habits: [Routine]) needs { sql.Db } fails { sql.Er
     }
 }
 
-fn HabitDraft.check(form: HabitDraft) fails { sql.Error } {
+priv fn HabitDraft.check(form: HabitDraft) fails { sql.Error } {
     if !valid_name(form.name, HABIT_NAME) || form.target < 1 || form.target > form.frequency.limit() { fail .Usage }
 }
 
-fn HabitDraft.days(form: HabitDraft) -> sql.Val {
+pub fn HabitDraft.days(form: HabitDraft) -> sql.Val {
     if form.frequency == .Daily { form.weekdays.value() } else { .Null }
 }
 
@@ -157,7 +157,7 @@ pub fn edit_habit(id: i64, form: HabitDraft, at: Moment) needs { sql.Db } fails 
     fail .NotFound
 }
 
-fn refresh_snapshot(id: i64, f: Frequency, d: Date, count: i64) needs { sql.Db } fails { sql.Error } {
+priv fn refresh_snapshot(id: i64, f: Frequency, d: Date, count: i64) needs { sql.Db } fails { sql.Error } {
     let _ = sql.exec("""
         UPDATE habit_period_status SET completed_count=?1, completed=?1>=h.target_count, habit_name=h.name,
           habit_category=h.category, habit_sort_order=h.sort_order, habit_target_count=h.target_count,
@@ -166,12 +166,12 @@ fn refresh_snapshot(id: i64, f: Frequency, d: Date, count: i64) needs { sql.Db }
     """, [sql.int(count), sql.int(id), sql.text(f.name()), sql.text(period(f, d).start.key())])?
 }
 
-fn clear_active_periods(id: i64, day: Date) needs { sql.Db } fails { sql.Error } {
+priv fn clear_active_periods(id: i64, day: Date) needs { sql.Db } fails { sql.Error } {
     let _ = sql.exec("DELETE FROM habit_period_status WHERE habit_id=? AND period_start<=? AND period_end>=?",
         [sql.int(id), sql.text(day.key()), sql.text(day.key())])?
 }
 
-fn due_habit(id: i64, day: Date) -> Routine needs { sql.Db } fails { sql.Error } {
+priv fn due_habit(id: i64, day: Date) -> Routine needs { sql.Db } fails { sql.Error } {
     let list = routines(day)?
     let at = list.find_index(|h| h.id == id && h.due(day)) ?? fail .NotFound
     list.remove(at) catch { std.NotFound => fail .NotFound }

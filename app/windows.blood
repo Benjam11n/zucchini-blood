@@ -32,8 +32,8 @@ pub fn declare(app: App, mut sh: ui.app.Shell<Pane, Msg>) {
     if app.signals >= 0 { sh.fd(app.signals, .Signalled) }
 }
 
-const TITLEBAR: f32 = 28.0
-const WIDGET_TITLE: str = "Zucchini Focus Widget"
+priv const TITLEBAR: f32 = 28.0
+priv const WIDGET_TITLE: str = "Zucchini Focus Widget"
 
 pub fn draw_pane(pane: Pane, app: App, mut v: ui.View<Msg>) {
     if pane == .Widget { draw_widget(app, mut v); return }
@@ -69,7 +69,7 @@ pub fn App.equip(mut app: App, mut runner: ui.app.Runner<Pane, Msg>) needs { Mac
 }
 
 /// The top right corner of the screen, for the widget.
-fn corner(w: ui.Window) -> Option<ui.app.Point> needs { ui.WindowHost } {
+pub fn corner(w: ui.Window) -> Option<ui.app.Point> needs { ui.WindowHost } {
     let .Some(screen) = w.window_display() else { return .None }
     let free = std.simd.f32x4.to_array(screen.visible)
     .Some(ui.app.Point { x: free[0] + free[2] - WIDGET_WIDTH - 12.0, y: free[1] + free[3] - WIDGET_HEIGHT - 12.0 })

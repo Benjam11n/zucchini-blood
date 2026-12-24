@@ -1,7 +1,7 @@
 namespace zucchini
 
 /// The keys that work on the row under the pointer or the cursor.
-fn draw_key_hint(app: App, mut v: ui.View<Msg>, p: Palette) {
+pub fn draw_key_hint(app: App, mut v: ui.View<Msg>, p: Palette) {
     let .Some(row) = app.hint_row() else { return }
     let periodic = match row { .Habit(id) => app.board.habit(id) is .Some(h) && h.frequency != .Daily, .Carry { .. } => false }
     let fill = p.mix(p.card, 0.92)
@@ -28,7 +28,7 @@ fn draw_key_hint(app: App, mut v: ui.View<Msg>, p: Palette) {
     }
 }
 
-fn hint_key(mut v: ui.View<Msg>, keys: [str], label: str, p: Palette) {
+priv fn hint_key(mut v: ui.View<Msg>, keys: [str], label: str, p: Palette) {
     v.row(label, ui.Box { w: .Hug, gap: 6.0, align: .Center }) { mut v =>
         v.row("keys", ui.Box { w: .Hug, gap: 4.0 }) { mut v =>
             for key in keys {

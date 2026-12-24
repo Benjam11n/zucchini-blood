@@ -1,6 +1,6 @@
 namespace zucchini
 
-fn side_nav(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
+pub fn side_nav(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let p = p.in_card()
     let line_color = p.mix(p.border, 0.7)
     v.row("nav", ui.Box { w: .Fixed { pt: w }, h: .Fill, style: v.style(ui.Style { bg: .Some(ink(p.card)) }) }) { mut v =>
@@ -44,7 +44,7 @@ fn side_nav(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
 }
 
 /// Navigation across the top, for windows without room for it at the side.
-fn top_nav(app: App, mut v: ui.View<Msg>, labels: bool, p: Palette) {
+pub fn top_nav(app: App, mut v: ui.View<Msg>, labels: bool, p: Palette) {
     let style = v.style(ui.Style { bg: .Some(ink(p.card)), pad: ui.Insets.all(16.0) })
     let p = p.in_card()
     v.row("top-nav", ui.Box { style }) { mut v =>
