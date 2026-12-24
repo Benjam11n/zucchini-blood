@@ -9,3 +9,42 @@ In a container, call `v.on_click` and `v.describe` before drawing its children: 
 Mark what other files use `pub` and the rest `priv`. A card hands its body the palette for drawing in it: call it `p` too, so that nothing inside is drawn with the colors of the page. That is why `blood-lint.json` allows `shadowed_param`; do not shadow anything else. It allows `silent_catch` for the three places that turn any failure into a message to the user: `main`, `update` and `App.manage_data`. Elsewhere, name the failures.
 
 Run `blood test` while iterating, then `blood check`, `blood lint zucchini` and `./build-mac.sh`. Verify UI changes in Zucchini Blood, bundle ID `local.zucchini.blood`. The installed Zucchini app is a separate product.
+
+## Run
+
+On this machine the pinned compiler is in the ignored `.tools` folder. A fresh checkout needs Blood 0.0.19 on PATH and the Xcode Command Line Tools.
+
+```sh
+export PATH="$PWD/.tools/bin:$PATH"
+blood pkg fetch
+./build-mac.sh
+open "Zucchini Blood.app"
+```
+
+Quit the app before rebuilding. `zucchini --data FOLDER` keeps its data in another folder, for tests.
+
+## Data
+
+The app has its own database, `~/Library/Application Support/Zucchini Blood/zucchini.db`. It never opens the one of the Electron app. To bring data over, use Export backup in the Electron app's settings and Choose backup in this one. The data that a restore replaces stays beside the database as `zucchini-before-import-….db`.
+
+## Layout
+
+| Folder | What is in it |
+| --- | --- |
+| `rules/` | Habits, streaks, goals, the timer, reminders, reviews and settings, each with its queries. Knows nothing of windows. |
+| `store/` | The database connection, migrations, backups and the CSV export. |
+| `app/` | The state, the messages, and what happens for each of them. |
+| `screens/` | The pages and dialogs. Pages with several parts have a folder. |
+| `kit/` | General parts such as buttons, cards and charts, and the colors and type. |
+| `native/` | What the toolkit lacks: tray, notifications, file dialogs, login item, and the bridge to SQLite. |
+| `dev/` | A tool to draw pages without a window, run scripted clicks and replay commands. `tools/parity/check.py` uses it to compare the rules with the Electron service. |
+
+`main.blood` opens the data and runs the loop. Tests are beside what they test, in `*_tests.blood`.
+
+## Differences from the Electron app
+
+- macOS only. Windows has not been tried.
+- There is no updater. The Electron app's only works on Windows.
+- Restoring and clearing data take effect at once, without a restart.
+- The year in History opens at the chosen day instead of in January.
+- Pausing a habit pauses only that habit, and every completed focus block is recorded. The Electron app gets both wrong.
