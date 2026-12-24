@@ -18,17 +18,16 @@ fn draw_review(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
 }
 
 @inline
-fn review_part(mut v: ui.View<Msg>, title: str, p: Palette, body: |mut ui.View<Msg>| -> ()) {
-    let shape = card(mut v, p)
+fn review_part(mut v: ui.View<Msg>, title: str, p: Palette, body: |mut ui.View<Msg>, Palette| -> ()) {
+    let (shape, p) = card(mut v, p)
     v.col(title, shape) { mut v =>
-        line(mut v, "title", title, CARD_TITLE, p.card_text)
-        body(mut v)
+        line(mut v, "title", title, CARD_TITLE, p.text)
+        body(mut v, p)
     }
 }
 
 fn review_card(r: Review, weeks: [WeekScore], mut v: ui.View<Msg>, p: Palette) {
-    let shape = card(mut v, p, 24.0)
-    let p = p.in_card()
+    let (shape, p) = card(mut v, p, 24.0)
     v.col("hero", shape) { mut v =>
         v.row("score", ui.Box { gap: 12.0, align: .Center }) { mut v =>
             v.col("week", ui.Box { gap: 8.0 }) { mut v =>
@@ -74,8 +73,7 @@ fn week_steps(r: Review, weeks: [WeekScore], mut v: ui.View<Msg>, p: Palette) {
 
 fn cadence_card(r: Review, mut v: ui.View<Msg>, p: Palette) {
     let tallest: f32 = 216.0
-    review_part(mut v, "Daily cadence", p) { mut v =>
-        let p = p.in_card()
+    review_part(mut v, "Daily cadence", p) { mut v, p =>
         v.row("bars", ui.Box { gap: 12.0 }) { mut v =>
             for d in r.days {
                 let about = "${d.date.label("%a %e %b")}\n${d.score.done}/${d.score.total} habits (${d.score.percent()}%)"
@@ -103,8 +101,7 @@ fn review_trend(weeks: [WeekScore], mut v: ui.View<Msg>, w: f32, p: Palette) {
     shown.reverse()
     let most: i64 = 1
     for each in shown { most = std.num.max(most, each.minutes) }
-    review_part(mut v, "Trend line", p) { mut v =>
-        let p = p.in_card()
+    review_part(mut v, "Trend line", p) { mut v, p =>
         let plot = w - 32.0 - 88.0
         let step = plot / shown.len().to_f32()
         let rates: Vec<ui.canvas.Pt> = []
@@ -148,8 +145,7 @@ fn scale(mut v: ui.View<Msg>, key: str, labels: [str], align: ui.TextAlign, p: P
 }
 
 fn grid_card(r: Review, s: Settings, mut v: ui.View<Msg>, p: Palette) {
-    review_part(mut v, "Habit completion", p) { mut v =>
-        let p = p.in_card()
+    review_part(mut v, "Habit completion", p) { mut v, p =>
         v.col("grid", ui.Box { gap: 16.0 }) { mut v =>
             v.row("names", ui.Box { gap: 8.0 }) { mut v =>
                 line_in(mut v, "habit", "Habit", .Fill, SMALL, p.muted_text)
@@ -173,7 +169,7 @@ fn habit_week(row: HabitWeek, i: u64, s: Settings, mut v: ui.View<Msg>, p: Palet
                 .Missed => (p.mix(p.destructive, 0.18), p.surface)
                 .Free => (p.mix(p.muted, 0.35), p.mix(p.border, 0.6))
             }
-            let style = v.style(ui.Style { bg: .Some(ink(fill)), border: .Some(ink(edge)), border_w: 1.0, radius: 14.0 })
+            let style = v.style(framed(fill, edge, 14.0))
             v.rect("slot$day", ui.Box { style, w: .Fixed { pt: 28.0 }, h: .Fixed { pt: 28.0 } })
         }
         v.col("total", ui.Box { w: .Fixed { pt: 60.0 }, align: .End }) { mut v =>
@@ -184,8 +180,7 @@ fn habit_week(row: HabitWeek, i: u64, s: Settings, mut v: ui.View<Msg>, p: Palet
 }
 
 fn missed_card(r: Review, s: Settings, mut v: ui.View<Msg>, p: Palette) {
-    review_part(mut v, "Most missed habits", p) { mut v =>
-        let p = p.in_card()
+    review_part(mut v, "Most missed habits", p) { mut v, p =>
         if r.missed.is_empty() { line(mut v, "empty", "No misses last week. Keep the rhythm.", BODY, p.muted_text) }
         for i in 0..r.missed.len() {
             let h = r.missed[i]
@@ -204,7 +199,7 @@ fn missed_card(r: Review, s: Settings, mut v: ui.View<Msg>, p: Palette) {
 /// On Mondays, tells that last week's review is there.
 fn review_banner(week: Period, mut v: ui.View<Msg>, p: Palette) {
     let fill = p.mix(p.primary, 0.08)
-    let style = v.style(ui.Style { bg: .Some(ink(fill)), border: .Some(ink(p.mix(p.primary, 0.2))), border_w: 1.0, radius: 14.0, pad: ui.Insets.all(13.0) })
+    let style = v.style(framed(fill, p.mix(p.primary, 0.2), 14.0, ui.Insets.all(13.0)))
     let p = p.on(fill)
     v.row("review-banner", ui.Box { style, gap: 12.0, align: .Center }) { mut v =>
         glyph(mut v, "icon", .CalendarDays, 20.0, p.primary)

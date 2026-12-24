@@ -30,23 +30,16 @@ pub fn dialog<M: std.Clone>(
         v.on_click(close.clone())
         v.decorative()
         v.col("middle", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
-            let panel = v.style(ui.Style {
-                overlay: true
-                bg: .Some(ink(p.background))
-                border: .Some(ink(over(p.background, p.border, 0.7)))
-                border_w: 1.0
-                radius: 20.0
-                clip_children: true
-            })
+            let panel = v.style(ui.Style { overlay: true, clip_children: true, ..framed(p.background, over(p.background, p.border, 0.7), 20.0) })
             v.col("panel", ui.Box { style: panel, w: .Fixed { pt: w }, max_h: window.h * 0.88 }) { mut v =>
                 v.describe_dialog()
                 v.key(.Escape, ui.Mods {}, move close)
-                let above = ui.Insets { left: 24.0, top: 24.0, right: 24.0, bottom: 0.0, specified: true }
+                let above = ui.Insets { left: 24.0, top: 24.0, right: 24.0 }
                 v.col("head", ui.Box { pad: above, gap: 8.0 }) { mut v =>
                     line(mut v, "title", head.title, Type { size: 24.0, line: 32.0, face: .BoldTight }, p.foreground)
                     if !head.note.is_empty() { paragraph(mut v, "note", head.note, w - 50.0, BODY, p.muted_text) }
                 }
-                let pad = ui.Insets { left: head.pad, top: head.gap, right: head.pad, bottom: head.pad, specified: true }
+                let pad = ui.Insets { left: head.pad, top: head.gap, right: head.pad, bottom: head.pad }
                 v.scroll("body", ui.Box { style: v.style(ui.Style { pad }) }) { mut v => body(mut v) }
             }
         }

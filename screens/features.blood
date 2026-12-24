@@ -32,11 +32,9 @@ fn features_dialog(app: App, at: u64, mut v: ui.View<Msg>, p: Palette) {
     dialog(mut v, "features", head, p, .CloseDialog) { mut v =>
         v.col("body", ui.Box { gap: 12.0 }) { mut v =>
             let line_color = p.mix(p.foreground, 0.1)
-            let style = v.style(ui.Style {
-                bg: .Some(ink(p.card)), border: .Some(ink(line_color)), border_w: 1.0, radius: 14.0, clip_children: true
-                pad: ui.Insets.all(1.0)
-            })
-            v.col("card", ui.Box { style }) { mut v =>
+            v.col("card", ui.Box {
+                style: v.style(ui.Style { clip_children: true, ..framed(p.card, line_color, 14.0, ui.Insets.all(1.0)) })
+            }) { mut v =>
                 let p = p.in_card()
                 draw_picture(mut v, "picture", f.picture, w - 2.0, 0.0, app.art)
                 separator(mut v, "line", line_color)

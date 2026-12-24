@@ -34,8 +34,8 @@ fn managed_habit(app: App, mut v: ui.View<Msg>, section: [Routine], i: u64, w: f
     let fill = p.mix(p.muted, 0.2)
     let style = manager_box(mut v, fill, 0.0, p)
     v.stack("habit${h.id}", ui.Box {}) { mut v =>
-        if mark != 0 {
-            let y: f32 = if mark < 0 { -2.0 } else { 2.0 }
+        if mark is .Some(edge) {
+            let y: f32 = match edge { .Top => -2.0, .Bottom => 2.0 }
             let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(0.0, y, w, 46.0), fill: ink(p.primary), radius: 20.0 })
         }
         let p = p.on(fill)
@@ -68,17 +68,16 @@ fn managed_habit(app: App, mut v: ui.View<Msg>, section: [Routine], i: u64, w: f
     }
 }
 
-/// -1 to mark the top of a row as the place a dragged habit lands, 1 for its bottom.
-fn drop_mark(drag: Option<Drag>, section: [Routine], i: u64) -> i64 {
-    let .Some(drag) = drag else { return 0 }
-    for at in 0..section.len() {
-        if section[at].id == drag.habit {
-            let to = std.num.clamp(at.to_i64() + drag.by, 0i64, section.len().to_i64() - 1)
-            if to != i.to_i64() || drag.by == 0 { return 0 }
-            return if drag.by < 0 { -1 } else { 1 }
-        }
-    }
-    0
+@derive(Copy, Eq)
+enum RowEdge { Top, Bottom }
+
+/// The edge of row `i` where the dragged habit lands when it is let go, if it is that row's.
+fn drop_mark(drag: Option<Drag>, section: [Routine], i: u64) -> Option<RowEdge> {
+    let .Some(held) = drag else { return .None }
+    let .Some(at) = section.find_index(|h| h.id == held.habit) else { return .None }
+    let to = std.num.clamp(at.to_i64() + held.by, 0i64, section.len().to_i64() - 1)
+    if to != i.to_i64() || held.by == 0 { return .None }
+    .Some(if held.by < 0 { .Top } else { .Bottom })
 }
 
 /// The part of a habit's row that opens its details.

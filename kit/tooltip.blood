@@ -1,5 +1,6 @@
 namespace zucchini
 
+@derive(Copy, Eq)
 pub enum TipSide { Middle, Left, Right }
 
 /// Explains the element just drawn while the pointer is on it. `body` draws the element.

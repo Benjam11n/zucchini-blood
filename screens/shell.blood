@@ -62,8 +62,8 @@ fn cover_rest(menu: Menu, mut v: ui.View<Msg>, nav: f32, beside: f32) {
 fn row_keys(mut v: ui.View<Msg>) {
     v.key(.Down, ui.Mods {}, .Move { back: false, unfinished: false })
     v.key(.Up, ui.Mods {}, .Move { back: true, unfinished: false })
-    v.key(.Char { ch: 110 }, ui.Mods {}, .Move { back: false, unfinished: true })
-    v.key(.Char { ch: 110 }, ui.Mods { shift: true }, .Move { back: true, unfinished: true })
+    v.key(.Char { ch: 'n' }, ui.Mods {}, .Move { back: false, unfinished: true })
+    v.key(.Char { ch: 'n' }, ui.Mods { shift: true }, .Move { back: true, unfinished: true })
     for key in [ui.KeyIn.Space, .Enter, .Right] { v.key(key, ui.Mods {}, .Act) }
     v.key(.Left, ui.Mods {}, .Subtract)
 }
@@ -84,8 +84,8 @@ fn side_column(app: App, mut v: ui.View<Msg>, w: f32, wider: bool, p: Palette) {
     v.row("beside", ui.Box { w: .Fixed { pt: w }, h: .Fill, style: v.style(ui.Style { bg: .Some(ink(p.card)) }) }) { mut v =>
         fill(mut v, "edge", .Fixed { pt: 1.0 }, .Fill, 0.0, over(p.background, p.border, 0.7))
         v.scroll("side", ui.Box { h: .Fill, style: v.style(ui.Style { pad: ui.Insets.xy(pad, 32.0) }) }) { mut v =>
-            let w = w - 1.0 - pad * 2.0
-            if app.page == .History { draw_history_sidebar(app, mut v, w, p) } else { draw_today_sidebar(app, mut v, w, p) }
+            let inner = w - 1.0 - pad * 2.0
+            if app.page == .History { draw_history_sidebar(app, mut v, inner, p) } else { draw_today_sidebar(app, mut v, inner, p) }
         }
     }
 }

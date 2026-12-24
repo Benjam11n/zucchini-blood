@@ -48,18 +48,12 @@ fn catch_outside<M: std.Clone>(mut v: ui.View<M>, close: M) {
 
 @inline
 fn menu_panel<M>(mut v: ui.View<M>, p: Palette, body: |mut ui.View<M>| -> ()) {
-    let style = v.style(ui.Style {
-        overlay: true
-        bg: .Some(ink(p.background))
-        border: .Some(ink(p.mix(p.border, 0.7)))
-        border_w: 1.0
-        radius: 16.0
-        pad: ui.Insets.all(5.0)
-        shadow_blur: 0.0
-        shadow_dy: p.drop()
-        shadow_alpha: 0.3
-    })
-    v.col("panel", ui.Box { style }) { mut v => body(mut v) }
+    v.col("panel", ui.Box {
+        style: v.style(ui.Style {
+            overlay: true, shadow_blur: 0.0, shadow_dy: p.drop(), shadow_alpha: 0.3
+            ..framed(p.background, p.mix(p.border, 0.7), 16.0, ui.Insets.all(5.0))
+        })
+    }) { mut v => body(mut v) }
 }
 
 /// One choice in a menu, with what it does in small letters.

@@ -14,9 +14,8 @@ struct ListHead {
 }
 
 @inline
-fn list_card(mut v: ui.View<Msg>, key: str, head: ListHead, w: f32, p: Palette, body: |mut ui.View<Msg>| -> ()) {
-    let shape = card(mut v, p, 0.0)
-    let p = p.in_card()
+fn list_card(mut v: ui.View<Msg>, key: str, head: ListHead, w: f32, p: Palette, body: |mut ui.View<Msg>, Palette| -> ()) {
+    let (shape, p) = card(mut v, p, 0.0)
     v.col(key, shape) { mut v =>
         v.row("head", ui.Box { justify: .SpaceBetween, align: .Start, gap: 12.0 }) { mut v =>
             v.col("titles", ui.Box { gap: 4.0 }) { mut v =>
@@ -40,13 +39,17 @@ fn list_card(mut v: ui.View<Msg>, key: str, head: ListHead, w: f32, p: Palette, 
             bar(mut v, "bar", w - CARD_PAD * 2.0, 4.0, head.share ?? (head.done.to_f32() / head.total.to_f32()), p.primary, p.muted)
         }
         v.spacer("below-head", .Fill, .Fixed { pt: 36.0 })
-        v.col("body", ui.Box { gap: 24.0 }) { mut v => body(mut v) }
+        v.col("body", ui.Box { gap: 24.0 }) { mut v => body(mut v, p) }
     }
+}
+
+const GROUP_HEAD: ui.Box = ui.Box {
+    h: .Fixed { pt: 20.0 }, gap: 8.0, align: .Center, pad: ui.Insets { left: 2.0, right: 2.0, bottom: 4.0 }
 }
 
 /// The heading over the habits of one category, with `side` at its end.
 fn group_head(mut v: ui.View<Msg>, icon: Icon, label: str, streak: u64, side: str, color: u32, accent: u32, p: Palette) {
-    v.row("head", ui.Box { h: .Fixed { pt: 20.0 }, gap: 8.0, align: .Center, pad: ui.Insets { left: 2.0, top: 0.0, right: 2.0, bottom: 4.0, specified: true } }) { mut v =>
+    v.row("head", GROUP_HEAD) { mut v =>
         glyph(mut v, "icon", icon, 12.0, p.mix(accent, 0.6))
         line(mut v, "label", upper(label), TINY.cut(.RegularWide), accent)
         if streak > 0 {
@@ -76,7 +79,7 @@ fn category_rows(mut v: ui.View<Msg>, c: Category, rows: [DailyRow], streak: u64
 
 fn paused_rows(mut v: ui.View<Msg>, habits: [Routine], p: Palette) {
     v.col("paused", ui.Box { gap: 4.0 }) { mut v =>
-        v.row("head", ui.Box { h: .Fixed { pt: 20.0 }, gap: 8.0, align: .Center, pad: ui.Insets { left: 2.0, top: 0.0, right: 2.0, bottom: 4.0, specified: true } }) { mut v =>
+        v.row("head", GROUP_HEAD) { mut v =>
             glyph(mut v, "icon", .Pause, 12.0, p.muted_text)
             line(mut v, "label", "PAUSED", TINY.cut(.RegularWide), p.muted_text)
             line(mut v, "note", "Do not count as missed", TINY, p.mix(p.muted_text, 0.7))

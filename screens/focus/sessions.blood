@@ -3,8 +3,7 @@ namespace zucchini
 /// The last runs of the timer, newest first.
 fn sessions_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let inner = w - CARD_PAD * 2.0
-    let shape = card(mut v, p)
-    let p = p.in_card()
+    let (shape, p) = card(mut v, p)
     v.col("sessions", shape) { mut v =>
         v.col("head", ui.Box { gap: 12.0 }) { mut v =>
             line(mut v, "title", "Recent focus sessions", CARD_TITLE, p.text)
@@ -31,13 +30,7 @@ fn no_sessions(mut v: ui.View<Msg>, p: Palette) {
 fn run_card(mut v: ui.View<Msg>, view: RunView, open: bool, w: f32, p: Palette) {
     let run = view.run
     let fill = p.mix(p.muted, 0.2)
-    let style = v.style(ui.Style {
-        bg: .Some(ink(fill))
-        border: .Some(ink(p.mix(p.border, 0.6)))
-        border_w: 1.0
-        radius: 14.0
-        pad: ui.Insets.all(17.0)
-    })
+    let style = v.style(framed(fill, p.mix(p.border, 0.6), 14.0, ui.Insets.all(17.0)))
     let p = p.on(fill)
     v.col("run-${view.id}", ui.Box { style, gap: 16.0 }) { mut v =>
         v.row("head", ui.Box { gap: 12.0, align: .Start }) { mut v =>
@@ -85,13 +78,7 @@ fn run_timeline(mut v: ui.View<Msg>, run: FocusRun, w: f32, p: Palette) {
 
 fn entry_row(mut v: ui.View<Msg>, i: u64, row: EntryRow, p: Palette) {
     let fill = p.mix(p.background, 0.7)
-    let style = v.style(ui.Style {
-        bg: .Some(ink(fill))
-        border: .Some(ink(p.mix(p.border, 0.5)))
-        border_w: 1.0
-        radius: 14.0
-        pad: ui.Insets.xy(13.0, 9.0)
-    })
+    let style = v.style(framed(fill, p.mix(p.border, 0.5), 14.0, ui.Insets.xy(13.0, 9.0)))
     let p = p.on(fill)
     v.row("entry$i", ui.Box { style, gap: 8.0, align: .Center }) { mut v =>
         glyph(mut v, "clock", .Clock3, 16.0, p.mix(p.primary, 0.8))

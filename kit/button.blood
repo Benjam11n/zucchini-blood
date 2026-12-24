@@ -122,9 +122,8 @@ fn pressable<M>(mut v: ui.View<M>, key: str, label: Option<str>, name: str, look
             v.describe(0, name)
         }
         if look.icon is .Some(icon) && !look.trailing { button_icon(mut v, icon, look.glyph ?? m.icon, text, hover_text) }
-        if label is .Some(label) {
-            let style = v.style(follow(m.text, text, hover_text))
-            v.text_box("label", label, .Hug, .Fixed { pt: m.text.line }, style)
+        if label is .Some(shown) {
+            v.text_box("label", shown, .Hug, .Fixed { pt: m.text.line }, v.style(follow(m.text, text, hover_text)))
         }
         if look.icon is .Some(icon) && look.trailing { button_icon(mut v, icon, look.glyph ?? m.icon, text, hover_text) }
     }

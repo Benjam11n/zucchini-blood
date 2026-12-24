@@ -11,22 +11,16 @@ fn draw_focus(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
 }
 
 fn fault_banner(mut v: ui.View<Msg>, text: str, w: f32, p: Palette) {
-    let style = v.style(ui.Style {
-        bg: .Some(ink(p.mix(p.destructive, 0.08)))
-        border: .Some(ink(p.mix(p.destructive, 0.25)))
-        border_w: 1.0
-        radius: 20.0
-        pad: ui.Insets.xy(16.0, 12.0)
-    })
-    v.col("fault", ui.Box { style }) { mut v => paragraph(mut v, "text", text, w - 32.0, BODY, p.destructive) }
+    v.col("fault", ui.Box {
+        style: v.style(framed(p.mix(p.destructive, 0.08), p.mix(p.destructive, 0.25), 20.0, ui.Insets.xy(16.0, 12.0)))
+    }) { mut v => paragraph(mut v, "text", text, w - 32.0, BODY, p.destructive) }
 }
 
 fn timer_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let timer = app.focus.timer
     let left = timer.left(app.at.ms)
     let inner = w - CARD_PAD * 2.0
-    let shape = card(mut v, p)
-    let p = p.in_card()
+    let (shape, p) = card(mut v, p)
     v.col("timer", shape) { mut v =>
         v.row("head", ui.Box { gap: 8.0, align: .Center, h: .Fixed { pt: 28.0 } }) { mut v =>
             line_in(mut v, "title", "Focused work timer", .Fill, Type { line: 28.0, ..CARD_TITLE }, p.text)
@@ -35,7 +29,7 @@ fn timer_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
             button(mut v, "widget", "Show widget", Look { variant: .Outline, size: .Small, pad: .Some(17.0) }, p, .ShowWidget)
             phase_badge(mut v, timer, left, p)
         }
-        v.col("body", ui.Box { gap: 16.0, align: .Center, pad: ui.Insets { left: 0.0, top: 8.0, right: 0.0, bottom: 0.0, specified: true } }) { mut v =>
+        v.col("body", ui.Box { gap: 16.0, align: .Center, pad: ui.Insets { top: 8.0 } }) { mut v =>
             v.col("set", ui.Box { gap: 12.0, w: .Fixed { pt: inner } }) { mut v =>
                 v.col("clock", ui.Box { gap: 16.0 }) { mut v =>
                     big_clock(app, mut v, left, p)
@@ -81,13 +75,7 @@ fn big_clock(app: App, mut v: ui.View<Msg>, left: i64, p: Palette) {
 
 /// One full set as a colored bar: focus blocks with short breaks between, then a long break.
 fn roadmap(mut v: ui.View<Msg>, t: Timer, plan: Plan, w: f32, p: Palette) {
-    let style = v.style(ui.Style {
-        bg: .Some(ink(p.mix(p.background, 0.4)))
-        border: .Some(ink(p.mix(p.border, 0.6)))
-        border_w: 1.0
-        radius: 20.0
-        pad: ui.Insets.all(11.0)
-    })
+    let style = v.style(framed(p.mix(p.background, 0.4), p.mix(p.border, 0.6), 20.0, ui.Insets.all(11.0)))
     let p = p.on(p.mix(p.background, 0.4))
     let stops = plan.stops()
     let total = stops[stops.len() - 1].to_f32()
@@ -143,14 +131,10 @@ fn Timer.stop(t: Timer, plan: Plan) -> u64 {
 }
 
 fn option_box(mut v: ui.View<Msg>, p: Palette) -> ui.Box {
-    let style = v.style(ui.Style {
-        bg: .Some(ink(p.mix(p.background, 0.6)))
-        border: .Some(ink(p.mix(p.border, 0.6)))
-        border_w: 1.0
-        radius: 20.0
-        pad: ui.Insets.xy(13.0, 11.0)
-    })
-    ui.Box { style, h: .Fixed { pt: 83.7 } }
+    ui.Box {
+        style: v.style(framed(p.mix(p.background, 0.6), p.mix(p.border, 0.6), 20.0, ui.Insets.xy(13.0, 11.0)))
+        h: .Fixed { pt: 83.7 }
+    }
 }
 
 fn break_box(mut v: ui.View<Msg>, t: Timer, plan: Plan, p: Palette) {

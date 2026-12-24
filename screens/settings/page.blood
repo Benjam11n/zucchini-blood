@@ -38,10 +38,9 @@ fn settings_card(
     note: str,
     action: Option<SettingsAction>,
     p: Palette,
-    body: |mut ui.View<Msg>| -> (),
+    body: |mut ui.View<Msg>, Palette| -> (),
 ) {
-    let shape = card(mut v, p)
-    let p = p.in_card()
+    let (shape, p) = card(mut v, p)
     v.col(title, shape) { mut v =>
         v.col("head", ui.Box { gap: 4.0 }) { mut v =>
             v.row("title", ui.Box { gap: 8.0, align: .Center }) { mut v =>
@@ -51,28 +50,23 @@ fn settings_card(
             if action is .Some(a) { button(mut v, "action", a.label, a.look, p, a.msg.clone()) }
             line(mut v, "note", note, BODY, p.muted_text)
         }
-        v.col("body", ui.Box { gap: 4.0 }) { mut v => body(mut v) }
+        v.col("body", ui.Box { gap: 4.0 }) { mut v => body(mut v, p) }
     }
 }
 
 fn reminder_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let s = app.settings
     let inner = w - CARD_PAD * 2.0
-    settings_card(mut v, .Bell, "Reminders", "Configure daily reminders.", .None, p) { mut v =>
-        let p = p.in_card()
+    settings_card(mut v, .Bell, "Reminders", "Configure daily reminders.", .None, p) { mut v, p =>
         setting_row(mut v, "on", "Enable reminder", "Receive daily notifications for incomplete habits.", .None, 32.0, inner, p) { mut v =>
             switch(mut v, "switch", "Enable reminder", s.reminder, p, .Change(Settings { reminder: !s.reminder, ..s.clone() }))
         }
         if s.reminder && app.muted {
             let text = "macOS blocks notifications from Zucchini, so reminders do not show. Allow them in System Settings."
-            let style = v.style(ui.Style {
-                bg: .Some(ink(p.mix(p.muted, 0.25)))
-                border: .Some(ink(p.mix(p.border, 0.6)))
-                border_w: 1.0
-                radius: 14.0
-                pad: ui.Insets.xy(17.0, 13.0)
-            })
-            v.col("warning", ui.Box { style, gap: 10.0 }) { mut v =>
+            v.col("warning", ui.Box {
+                style: v.style(framed(p.mix(p.muted, 0.25), p.mix(p.border, 0.6), 14.0, ui.Insets.xy(17.0, 13.0)))
+                gap: 10.0
+            }) { mut v =>
                 paragraph(mut v, "text", text, inner - 34.0, BODY, p.muted_text)
                 let look = Look { variant: .Outline, size: .Small }
                 button(mut v, "allow", "Open System Settings", look, p, .AllowNotifications)
@@ -125,14 +119,13 @@ fn time_box(app: App, mut v: ui.View<Msg>, name: str, place: Box, p: Palette) {
 }
 
 fn manage_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
-    settings_card(mut v, .ListTodo, "Manage habits", "Create, edit, and reorder your habits.", .None, p) { mut v =>
-        habit_manager(app, mut v, w - CARD_PAD * 2.0, p.in_card())
+    settings_card(mut v, .ListTodo, "Manage habits", "Create, edit, and reorder your habits.", .None, p) { mut v, p =>
+        habit_manager(app, mut v, w - CARD_PAD * 2.0, p)
     }
 }
 
 fn quota_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
-    settings_card(mut v, .Timer, "Focus quota", "Set weekly and monthly focus targets.", .None, p) { mut v =>
-        let p = p.in_card()
+    settings_card(mut v, .Timer, "Focus quota", "Set weekly and monthly focus targets.", .None, p) { mut v, p =>
         v.row("goals", ui.Box { gap: 16.0 }) { mut v =>
             quota_form(app, mut v, .Weekly, app.prefs.weekly, p)
             quota_form(app, mut v, .Monthly, app.prefs.monthly, p)
@@ -174,19 +167,15 @@ fn quota_form(app: App, mut v: ui.View<Msg>, f: Frequency, typed: Option<str>, p
 }
 
 fn appearance_card(app: App, mut v: ui.View<Msg>, p: Palette) {
-    settings_card(mut v, .Palette, "Appearance", "Choose how Zucchini looks on this device.", .None, p) { mut v =>
-        let p = p.in_card()
+    settings_card(mut v, .Palette, "Appearance", "Choose how Zucchini looks on this device.", .None, p) { mut v, p =>
         v.row("themes", ui.Box { gap: 12.0 }) { mut v =>
             for (theme, icon) in [(Theme.Light, Icon.SunMedium), (.Dark, .MoonStar), (.System, .Monitor)] {
                 let on = app.settings.theme == theme
-                let color = if on { p.foreground } else { p.muted_text }
+                let (color, fill, edge) = if on { (p.foreground, p.mix(p.primary, 0.08), p.primary) }
+                    else { (p.muted_text, p.background, p.mix(p.border, 0.6)) }
                 let style = v.style(ui.Style {
-                    bg: .Some(ink(if on { p.mix(p.primary, 0.08) } else { p.background }))
-                    border: .Some(ink(if on { p.primary } else { p.mix(p.border, 0.6) }))
                     hover_border: .Some(ink(if on { p.primary } else { p.border }))
-                    border_w: 1.0
-                    radius: 20.0
-                    pad: ui.Insets.xy(17.0, 13.0)
+                    ..framed(fill, edge, 20.0, ui.Insets.xy(17.0, 13.0))
                 })
                 v.col(theme.name(), ui.Box { style, gap: 8.0, align: .Center }) { mut v =>
                     v.on_click(.Change(Settings { theme, ..app.settings.clone() }))
@@ -210,11 +199,10 @@ fn save_status(app: App, mut v: ui.View<Msg>, p: Palette) {
         ("Unsaved changes", p.background, Option<u32>.Some(p.border), p.foreground)
     } else { return }
     v.col("save", ui.Box { h: .Fill, align: .End, justify: .End, pad: ui.Insets.all(24.0) }) { mut v =>
-        let style = v.style(ui.Style {
-            bg: .Some(ink(p.background)), border: .Some(ink(p.mix(p.border, 0.6))), border_w: 1.0
-            radius: 15.0, pad: ui.Insets.all(5.0), overlay: true, fade_enter: true
-        })
-        v.row("pill", ui.Box { style, w: .Hug }) { mut v =>
+        v.row("pill", ui.Box {
+            style: v.style(ui.Style { overlay: true, fade_enter: true, ..framed(p.background, p.mix(p.border, 0.6), 15.0, ui.Insets.all(5.0)) })
+            w: .Hug
+        }) { mut v =>
             pill(mut v, "text", text, SMALL.cut(.Medium), 20.0, 9.0, .Some(fill), border, color)
         }
     }

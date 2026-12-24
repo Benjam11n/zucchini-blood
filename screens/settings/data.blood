@@ -1,11 +1,9 @@
 namespace zucchini
 
 fn data_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
-    let s = app.settings
     let inner = w - CARD_PAD * 2.0
     let note = "Open local app data or move your data with backups."
-    settings_card(mut v, .HardDriveDownload, "Backups & data", note, .None, p) { mut v =>
-        let p = p.in_card()
+    settings_card(mut v, .HardDriveDownload, "Backups & data", note, .None, p) { mut v, p =>
         let note = "When enabled, save scheduled backup files in your local Zucchini data folder."
         setting_row(mut v, "cadence", "Auto backups", note, .None, 84.0, inner, p) { mut v => cadence_select(app, mut v, p) }
         for a in data_rows() {
@@ -55,8 +53,10 @@ fn data_rows() -> Vec<DataRow> {
 fn cadence_select(app: App, mut v: ui.View<Msg>, p: Palette) {
     let s = app.settings
     let next: Cadence = match s.backup { .Off => .Daily, .Daily => .Weekly, .Weekly => .Off }
-    let style = v.style(ui.Style { pad: ui.Insets { left: 14.0, top: 0.0, right: 1.0, bottom: 0.0, specified: true }, ..p.input_style(BODY) })
-    v.row("select", ui.Box { style, w: .Fixed { pt: 80.0 }, h: .Fixed { pt: 32.0 }, align: .Center, justify: .SpaceBetween }) { mut v =>
+    v.row("select", ui.Box {
+        style: v.style(ui.Style { pad: ui.Insets { left: 14.0, right: 1.0 }, ..p.input_style(BODY) })
+        w: .Fixed { pt: 80.0 }, h: .Fixed { pt: 32.0 }, align: .Center, justify: .SpaceBetween
+    }) { mut v =>
         v.on_click(.Change(Settings { backup: next, ..s.clone() }))
         v.describe(0, "Auto backups: ${s.backup.label()}")
         line(mut v, "value", s.backup.label(), BODY, p.text)

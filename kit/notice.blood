@@ -1,29 +1,21 @@
 namespace zucchini
 
-/// A message in a tinted box, over as many lines as it needs. `strength` is that of its fill.
+/// A message in a tinted box, over as many lines as it needs.
 pub fn message_box<M>(mut v: ui.View<M>, key: str, text: str, w: f32, color: u32, p: Palette) {
-    let bad = color == p.destructive
-    let style = v.style(ui.Style {
-        bg: .Some(ink(if bad { p.mix(color, 0.08) } else { p.mix(p.muted, 0.25) }))
-        border: .Some(ink(if bad { p.mix(color, 0.25) } else { p.mix(p.border, 0.6) }))
-        border_w: 1.0
-        radius: 20.0
-        pad: ui.Insets.xy(17.0, 13.0)
-    })
-    v.col(key, ui.Box { style }) { mut v => paragraph(mut v, "text", text, w - 34.0, BODY, color) }
+    let (fill, edge) = if color == p.destructive { (p.mix(color, 0.08), p.mix(color, 0.25)) }
+        else { (p.mix(p.muted, 0.25), p.mix(p.border, 0.6)) }
+    v.col(key, ui.Box {
+        style: v.style(framed(fill, edge, 20.0, ui.Insets.xy(17.0, 13.0)))
+    }) { mut v => paragraph(mut v, "text", text, w - 34.0, BODY, color) }
 }
 
 /// Says what just happened and offers to take it back.
 pub fn undo_notice<M>(mut v: ui.View<M>, text: str, p: Palette, move undo: M) {
     let fill = p.mix(p.primary, 0.1)
-    let style = v.style(ui.Style {
-        bg: .Some(ink(fill))
-        border: .Some(ink(p.mix(p.primary, 0.25)))
-        border_w: 1.0
-        radius: 14.0
-        pad: ui.Insets.xy(13.0, 9.0)
-    })
-    v.row("undo", ui.Box { style, gap: 8.0, align: .Center }) { mut v =>
+    v.row("undo", ui.Box {
+        style: v.style(framed(fill, p.mix(p.primary, 0.25), 14.0, ui.Insets.xy(13.0, 9.0)))
+        gap: 8.0, align: .Center
+    }) { mut v =>
         line_in(mut v, "text", text, .Fill, SMALL, p.text)
         button(mut v, "button", "Undo", Look { variant: .Secondary, size: .Tiny }, p.on(fill), move undo)
     }
@@ -32,14 +24,10 @@ pub fn undo_notice<M>(mut v: ui.View<M>, text: str, p: Palette, move undo: M) {
 /// A red box with a warning sign, a statement and what it means.
 pub fn warning<M>(mut v: ui.View<M>, title: str, text: str, w: f32, pad: f32, p: Palette) {
     let fill = p.mix(p.destructive, 0.08)
-    let style = v.style(ui.Style {
-        bg: .Some(ink(fill))
-        border: .Some(ink(p.mix(p.destructive, 0.25)))
-        border_w: 1.0
-        radius: 20.0
-        pad: ui.Insets.all(pad + 1.0)
-    })
-    v.row("warning", ui.Box { style, gap: 12.0 }) { mut v =>
+    v.row("warning", ui.Box {
+        style: v.style(framed(fill, p.mix(p.destructive, 0.25), 20.0, ui.Insets.all(pad + 1.0)))
+        gap: 12.0
+    }) { mut v =>
         v.col("sign", ui.Box { w: .Hug, pad: ui.Insets.xy(0.0, 2.0) }) { mut v =>
             glyph(mut v, "icon", .AlertTriangle, 16.0, p.destructive)
         }

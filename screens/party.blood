@@ -7,8 +7,7 @@ fn draw_party(app: App, party: Party, mut v: ui.View<Msg>, p: Palette) {
     let size = v.vp()
     let s = app.settings
     let colors: [u32; 4] = [s.style(.Fitness).color, p.secondary, s.style(.Productivity).color, s.style(.Nutrition).color]
-    let style = v.style(ui.Style { overlay: true, blocks_input: false })
-    v.stack("party", ui.Box { style, h: .Fill }) { mut v =>
+    v.stack("party", ui.Box { style: v.style(ui.Style { overlay: true, blocks_input: false }), h: .Fill }) { mut v =>
         v.canvas("confetti", size) { mut c, t =>
             let ms = if t.ns > party.start_ns { (t.ns - party.start_ns).to_f32() / 1_000_000.0 } else { 0.0 }
             c.set_overlay(true)

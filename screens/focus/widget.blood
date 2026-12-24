@@ -23,12 +23,9 @@ pub fn draw_widget(app: App, mut v: ui.View<Msg>) {
     let p = app.palette()
     let t = app.focus.timer
     let left = t.left(app.at.ms)
-    let style = v.style(ui.Style {
-        bg: .Some(ink(p.background)), border: .Some(ink(p.border)), border_w: 1.0
-        radius: WIDGET_HEIGHT / 2.0, pad: ui.Insets.xy(9.0, 7.0)
-    })
+    let style = v.style(framed(p.background, p.border, WIDGET_HEIGHT / 2.0, ui.Insets.xy(9.0, 7.0)))
     v.key(.Space, ui.Mods {}, .ToggleTimer)
-    v.key(.Char { ch: 114 }, ui.Mods {}, .ResetTimer)
+    v.key(.Char { ch: 'r' }, ui.Mods {}, .ResetTimer)
     v.row("widget", ui.Box { style, h: .Fill, gap: 8.0, align: .Center }) { mut v =>
         let rest: Option<Rest> = match t.stage { .Break { kind, .. } => .Some(kind), _ => .None }
         let color = if t.final_minute(left) { AMBER_LIGHT } else if rest.is_some() { p.muted_text } else { p.text }
@@ -47,9 +44,7 @@ pub fn draw_widget(app: App, mut v: ui.View<Msg>) {
 }
 
 fn widget_buttons(mut v: ui.View<Msg>, t: Timer, rest: Option<Rest>, p: Palette) {
-    let style = v.style(ui.Style {
-        bg: .Some(ink(p.muted)), border: .Some(ink(p.border)), border_w: 1.0, radius: 16.0, pad: ui.Insets.all(5.0)
-    })
+    let style = v.style(framed(p.muted, p.border, 16.0, ui.Insets.all(5.0)))
     let p = p.on(p.muted)
     v.row("buttons", ui.Box { style, w: .Hug, h: .Fixed { pt: 34.0 }, gap: 4.0, align: .Center }) { mut v =>
         if t.running() {

@@ -15,8 +15,7 @@ fn category_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
         look: Look { variant: .Ghost, size: .Small, icon: .Some(.RotateCcw) }
         msg: .Change(plain)
     }
-    settings_card(mut v, .Tags, "Categories", "Rename categories and update their icons and colors.", .Some(reset), p) { mut v =>
-        let p = p.in_card()
+    settings_card(mut v, .Tags, "Categories", "Rename categories and update their icons and colors.", .Some(reset), p) { mut v, p =>
         v.row("content", ui.Box { gap: 24.0, align: .Center }) { mut v =>
             activity_rings(mut v, "rings", 160.0, Rings { scores: [Score { done: 3, total: 4 }; 3] }, s, p)
             v.col("items", ui.Box { gap: 16.0 }) { mut v =>
@@ -42,14 +41,14 @@ fn category_item(app: App, mut v: ui.View<Msg>, c: Category, w: f32, p: Palette)
     let accent = readable(look.color)
     let open = app.prefs.panels[c.index()]
     let fill = p.mix(p.muted, 0.25)
-    let style = v.style(ui.Style {
-        bg: .Some(ink(fill)), border: .Some(ink(p.mix(p.border, 0.6))), border_w: 1.0, radius: 14.0, pad: ui.Insets.xy(17.0, 13.0)
-    })
+    let style = v.style(framed(fill, p.mix(p.border, 0.6), 14.0, ui.Insets.xy(17.0, 13.0)))
     let p = p.on(fill)
     v.col(c.name(), ui.Box { style, gap: 16.0 }) { mut v =>
         v.row("line", ui.Box { gap: 16.0, align: .Center }) { mut v =>
-            let round = v.style(ui.Style { bg: .Some(ink(p.mix(look.color, 32.0 / 255.0))), border: .Some(ink(look.color)), border_w: 1.0, radius: 20.0 })
-            v.row("color", ui.Box { style: round, w: .Fixed { pt: 40.0 }, h: .Fixed { pt: 40.0 }, align: .Center, justify: .Center }) { mut v =>
+            v.row("color", ui.Box {
+                style: v.style(framed(p.mix(look.color, 32.0 / 255.0), look.color, 20.0))
+                w: .Fixed { pt: 40.0 }, h: .Fixed { pt: 40.0 }, align: .Center, justify: .Center
+            }) { mut v =>
                 v.on_click(.PickColor(c))
                 v.describe(0, "Change ${look.label} color")
                 glyph(mut v, "icon", look.icon, 20.0, accent)
@@ -80,7 +79,7 @@ fn category_item(app: App, mut v: ui.View<Msg>, c: Category, w: f32, p: Palette)
 /// A text box that looks like plain text until it is used.
 fn quiet_box(mut v: ui.View<Msg>, p: Palette) -> ui.FieldSpec {
     let t = LARGE.cut(.Medium)
-    let fill = if p.dark { p.mix(p.input, 0.3) } else { p.surface }
+    let fill = p.input_fill()
     let style = ui.Style {
         bg: .Some(ink(fill)), pressed_bg: .Some(ink(p.background)), border: .Some(ink(fill)), pressed_border: .Some(ink(p.border))
         border_w: 1.0, radius: 16.0, caret_ink: .Some(ink(p.text)), pad: field_pad(BODY, 1.0, 32.0), ..BODY.cut(t.face).style(p.text)
@@ -89,8 +88,10 @@ fn quiet_box(mut v: ui.View<Msg>, p: Palette) -> ui.FieldSpec {
 }
 
 fn swatch(mut v: ui.View<Msg>, color: u32, p: Palette) {
-    let style = v.style(ui.Style { bg: .Some(ink(color)), border: .Some(ink(over(color, p.foreground, 0.3))), border_w: 1.0, radius: 8.0 })
-    v.rect("swatch", ui.Box { style, w: .Fixed { pt: 16.0 }, h: .Fixed { pt: 16.0 } })
+    v.rect("swatch", ui.Box {
+        style: v.style(framed(color, over(color, p.foreground, 0.3), 8.0))
+        w: .Fixed { pt: 16.0 }, h: .Fixed { pt: 16.0 }
+    })
     v.decorative()
 }
 
@@ -105,10 +106,9 @@ fn panel_button(
     p: Palette,
     mark: |mut ui.View<Msg>| -> (),
 ) {
-    let fill = if p.dark { p.mix(p.input, 0.3) } else { p.background }
+    let (fill, hover) = if p.dark { (p.mix(p.input, 0.3), p.mix(p.input, 0.5)) } else { (p.background, p.muted) }
     let style = v.style(ui.Style {
-        bg: .Some(ink(fill)), hover_bg: .Some(ink(if p.dark { p.mix(p.input, 0.5) } else { p.muted }))
-        border: .Some(ink(p.pick(p.border, p.input))), border_w: 1.0, radius: 16.0, pad: ui.Insets.xy(11.0, 0.0)
+        hover_bg: .Some(ink(hover)), ..framed(fill, p.pick(p.border, p.input), 16.0, ui.Insets.xy(11.0, 0.0))
     })
     v.row(key, ui.Box { style, w: .Hug, h: .Fixed { pt: 32.0 }, gap: 6.0, align: .Center }) { mut v =>
         v.on_click(.Pick(c, panel))
@@ -121,11 +121,7 @@ fn panel_button(
 
 /// The box around the choices for a color or icon.
 fn panel_box(mut v: ui.View<Msg>, p: Palette) -> ui.Box {
-    let style = v.style(ui.Style {
-        bg: .Some(ink(p.mix(p.background, 0.7))), border: .Some(ink(p.mix(p.border, 0.6))), border_w: 1.0
-        radius: 14.0, pad: ui.Insets.all(13.0)
-    })
-    ui.Box { style }
+    ui.Box { style: v.style(framed(p.mix(p.background, 0.7), p.mix(p.border, 0.6), 14.0, ui.Insets.all(13.0))) }
 }
 
 fn columns_in(w: f32, side: f32, gap: f32) -> u64 { std.num.max(((w - 26.0 + gap) / (side + gap)).to_u64(), 1u64) }

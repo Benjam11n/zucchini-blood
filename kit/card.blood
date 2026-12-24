@@ -2,16 +2,14 @@ namespace zucchini
 
 pub const CARD_PAD: f32 = 16.0
 
-/// A raised surface with a hairline around it. Draw what is in it with `p.in_card()`.
-pub fn card<M>(mut v: ui.View<M>, p: Palette, gap: f32 = 16.0) -> ui.Box {
-    let style = v.style(ui.Style {
-        bg: .Some(ink(p.card))
-        border: .Some(ink(p.mix(p.foreground, 0.1)))
-        border_w: 1.0
-        radius: 14.0
-        pad: ui.Insets.all(CARD_PAD)
-    })
-    ui.Box { style, gap }
+/// A filled surface with a hairline around it.
+pub fn framed(fill: u32, edge: u32, radius: f32, pad: ui.Insets = ui.Insets {}) -> ui.Style {
+    ui.Style { bg: .Some(ink(fill)), border: .Some(ink(edge)), border_w: 1.0, radius, pad }
+}
+
+/// A raised surface with a hairline around it, and the palette for what is in it.
+pub fn card<M>(mut v: ui.View<M>, p: Palette, gap: f32 = 16.0) -> (ui.Box, Palette) {
+    (ui.Box { style: v.style(framed(p.card, p.mix(p.foreground, 0.1), 14.0, ui.Insets.all(CARD_PAD))), gap }, p.in_card())
 }
 
 /// How far the hard shadow of raised elements falls to the right and down.
@@ -24,18 +22,18 @@ pub fn drop_shadow<M>(mut v: ui.View<M>, w: f32, h: f32, radius: f32, p: Palette
 
 fn Palette.shade(p: Palette) -> ui.Color { ui.Color.from_rgb(p.pick(0x1F2E24, 0x000000), p.pick_f(0.1, 0.5)) }
 
-/// Draws `body` with a hard shadow. It takes `p.drop()` more room at the right and bottom.
+/// Draws `body` over the page with a hard shadow. It takes `p.drop()` more room at the right and bottom.
 @inline
-pub fn raised<M>(mut v: ui.View<M>, key: str, radius: f32, overlay: bool, p: Palette, body: |mut ui.View<M>| -> ()) {
+pub fn raised<M>(mut v: ui.View<M>, key: str, radius: f32, p: Palette, body: |mut ui.View<M>| -> ()) {
     let drop = p.drop()
     v.stack(key, ui.Box { w: .Hug }) { mut v =>
-        let before = ui.Insets { left: drop, top: drop, right: 0.0, bottom: 0.0, specified: true }
+        let before = ui.Insets { left: drop, top: drop }
         v.col("under", ui.Box { h: .Fill, pad: before }) { mut v =>
-            let style = v.style(ui.Style { bg: .Some(p.shade()), radius, overlay, blocks_input: false })
+            let style = v.style(ui.Style { bg: .Some(p.shade()), radius, overlay: true, blocks_input: false })
             v.rect("shadow", ui.Box { style, h: .Fill })
             v.decorative()
         }
-        let after = ui.Insets { left: 0.0, top: 0.0, right: drop, bottom: drop, specified: true }
+        let after = ui.Insets { right: drop, bottom: drop }
         v.col("content", ui.Box { w: .Hug, pad: after }) { mut v => body(mut v) }
     }
 }

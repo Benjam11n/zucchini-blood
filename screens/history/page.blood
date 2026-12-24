@@ -58,11 +58,9 @@ fn year_graph(h: HistoryState, today: Date, mut v: ui.View<Msg>, w: f32, p: Pale
     // Until it is scrolled, the year ends with the chosen day.
     let week = ((h.date.days - h.cells[0].date.days) / 7).to_f32()
     let pan = std.num.clamp(h.pan ?? (most - wide + (week + 1.0) * (SQUARE + 6.0)), 0.0, most)
-    let style = v.style(ui.Style {
-        bg: .Some(ink(p.mix(p.card, 0.45))), border: .Some(ink(p.mix(p.border, 0.7))), border_w: 1.0
-        radius: 16.0, pad: ui.Insets.xy(17.0, 13.0)
-    })
-    v.stack("graph", ui.Box { style }) { mut v =>
+    v.stack("graph", ui.Box {
+        style: v.style(framed(p.mix(p.card, 0.45), p.mix(p.border, 0.7), 16.0, ui.Insets.xy(17.0, 13.0)))
+    }) { mut v =>
         v.stack("window", ui.Box { h: .Fixed { pt: SQUARE * 7.0 + 24.0 }, style: v.style(ui.Style { clip_children: true }) }) { mut v =>
             // What does not fit in the row sticks out at its start, which is how far the year is scrolled.
             v.row("year", ui.Box { w: .Fixed { pt: wide - pan }, justify: .End }) { mut v =>
@@ -142,11 +140,9 @@ fn month_table(h: HistoryState, today: Date, mut v: ui.View<Msg>, p: Palette) {
         } else {
             let fill = p.mix(p.card, 0.55)
             let p = p.on(fill)
-            let style = v.style(ui.Style {
-                bg: .Some(ink(fill)), border: .Some(ink(p.mix(p.border, 0.7))), border_w: 1.0, radius: 20.0
-                pad: ui.Insets.xy(9.0, 1.0), clip_children: true
-            })
-            v.col("table", ui.Box { style }) { mut v =>
+            v.col("table", ui.Box {
+                style: v.style(ui.Style { clip_children: true, ..framed(fill, p.mix(p.border, 0.7), 20.0, ui.Insets.xy(9.0, 1.0)) })
+            }) { mut v =>
                 let head = v.style(ui.Style { bg: .Some(ink(p.mix(p.muted, 0.25))) })
                 v.stack("names", ui.Box { style: head, h: .Fixed { pt: 32.0 } }) { mut v =>
                     table_row(mut v, 12.0) { mut v, i, w =>
@@ -167,8 +163,7 @@ fn month_table(h: HistoryState, today: Date, mut v: ui.View<Msg>, p: Palette) {
 /// The six columns of the table: `cell` draws one, given its number and width.
 @inline
 fn table_row(mut v: ui.View<Msg>, pad: f32, cell: |mut ui.View<Msg>, u64, ui.Sizing| -> ()) {
-    let style = v.style(ui.Style { pad: ui.Insets { left: pad, top: 0.0, right: 2.0, bottom: 0.0, specified: true } })
-    v.row("cells", ui.Box { style, h: .Fill, gap: 12.0, align: .Center }) { mut v =>
+    v.row("cells", ui.Box { h: .Fill, gap: 12.0, align: .Center, pad: ui.Insets { left: pad, right: 2.0 } }) { mut v =>
         let widths: [ui.Sizing; 6] = [.Fixed { pt: 72.0 }, .Fill, .Fixed { pt: 72.0 }, .Fixed { pt: 80.0 }, .Fixed { pt: 80.0 }, .Fixed { pt: 38.0 }]
         for i in 0..6 { cell(mut v, i, widths[i]) }
     }

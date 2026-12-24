@@ -66,13 +66,7 @@ fn target_stepper(mut v: ui.View<Msg>, id: Option<i64>, form: HabitDraft, p: Pal
 
 /// A box with an outline, for parts of the habit manager.
 fn manager_box(mut v: ui.View<Msg>, fill: u32, pad: f32, p: Palette) -> ui.StyleId {
-    v.style(ui.Style {
-        bg: .Some(ink(fill))
-        border: .Some(ink(p.mix(p.border, 0.7)))
-        border_w: 1.0
-        radius: 20.0
-        pad: ui.Insets.all(pad + 1.0)
-    })
+    v.style(framed(fill, p.mix(p.border, 0.7), 20.0, ui.Insets.all(pad + 1.0)))
 }
 
 fn new_habit_form(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
