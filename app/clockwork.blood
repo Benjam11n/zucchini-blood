@@ -42,7 +42,7 @@ fn App.set_timer(mut app: App, move timer: Timer) needs { sql.Db, std.sys.Clock 
     save_timer(timer, app.at.ms)?
     let started = timer.running() && !app.focus.timer.running()
     app.focus.timer = move timer
-    if started && app.focus.timer.focusing() { app.focus.widget = true }
+    if started && app.focus.timer.focusing() { app.focus.show_widget() }
     app.focus.reload(app.at)?
 }
 
@@ -107,7 +107,7 @@ fn App.answer_signal(mut app: App, mut cmds: ui.Cmds<Msg>) needs { sql.Db, Snaps
     let .Some(signal) = next_signal() else { return }
     match signal {
         .Open => app.come_forward()
-        .ShowWidget => app.focus.widget = true
+        .ShowWidget => app.focus.show_widget()
         .Snooze => if app.settings.reminder && closing_today(app.board.today.habits, app.at.date) {
             app.snooze_until(.Some(app.at.ms + app.settings.snooze * 60_000))?
         }

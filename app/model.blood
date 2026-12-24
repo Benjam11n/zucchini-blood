@@ -41,6 +41,10 @@ pub fn board(day: Date) -> Board needs { sql.Db } fails { sql.Error } {
     Board { goals: progress_on(goals()?, day)?, recent: move recent, today: move today }
 }
 
+/// The small window with the timer. It opens out of sight, to be round before anyone sees it.
+@derive(Copy, Eq)
+pub enum WidgetWindow { Closed, Opening, Open }
+
 /// The focus timer and what it recorded lately.
 pub struct FocusState {
     timer: Timer = Timer {}
@@ -51,10 +55,12 @@ pub struct FocusState {
     /// The runs whose details show.
     open: Vec<str> = []
     fault: bool = false
-    /// Whether the small window with the timer shows, and the place of its bottom left corner.
-    widget: bool = false
+    widget: WidgetWindow = .Closed
+    /// The bottom left corner of the widget, also while it is closed.
     place: Option<ui.app.Point> = .None
 }
+
+pub fn FocusState.show_widget(mut focus: FocusState) { if focus.widget == .Closed { focus.widget = .Opening } }
 
 /// What the habit manager is in the middle of.
 pub struct HabitEditor {

@@ -56,8 +56,8 @@ fn App.act(mut app: App, move msg: Msg, mut cmds: ui.Cmds<Msg>)
         .ToggleTimer => app.toggle_timer()?
         .ResetTimer => app.reset_timer()?
         .SkipBreak => app.set_timer(app.focus.timer.skip_break(app.settings.plan, app.at.ms))?
-        .ShowWidget => app.focus.widget = true
-        .HideWidget => app.focus.widget = false
+        .ShowWidget => app.focus.show_widget()
+        .HideWidget => app.focus.widget = .Closed
         .ToggleRun(id) => toggle_in(mut app.focus.open, id)
         .MoveWidget { dx, dy } => if app.focus.place is .Some(at) { app.focus.place = .Some(ui.app.Point { x: at.x + dx, y: at.y - dy }) }
 

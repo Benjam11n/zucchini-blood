@@ -17,17 +17,23 @@ pub fn declare(app: App, mut sh: ui.app.Shell<Pane, Msg>) {
     })
     sh.on_close(.Close)
     sh.on_change(|info| .Changed(info))
-    sh.window_with(.Widget, "Zucchini Focus Widget", ui.app.WindowSpec {
-        kind: .FloatingPanel { size: widget_size(app.focus.timer), origin: app.focus.place, visible: app.focus.widget }
-        theme
-    })
-    // Nothing closes the widget by itself, so this is Command+Q.
-    sh.on_close(.Quit)
+    // With a second window, even one out of sight, the toolkit wakes 60 times a second. So a closed widget is no window.
+    if app.focus.widget != .Closed {
+        sh.window_with(.Widget, WIDGET_TITLE, ui.app.WindowSpec {
+            kind: .FloatingPanel {
+                size: widget_size(app.focus.timer), origin: app.focus.place, visible: app.focus.widget == .Open
+            }
+            theme
+        })
+        // Nothing closes the widget by itself, so this is Command+Q.
+        sh.on_close(.Quit)
+    }
     sh.every("tick", std.time.millis(if app.lively() { 250 } else { 5000 }), .Tick)
     if app.signals >= 0 { sh.fd(app.signals, .Signalled) }
 }
 
 const TITLEBAR: f32 = 28.0
+const WIDGET_TITLE: str = "Zucchini Focus Widget"
 
 pub fn draw_pane(pane: Pane, app: App, mut v: ui.View<Msg>) {
     if pane == .Widget { draw_widget(app, mut v); return }
@@ -49,7 +55,12 @@ pub fn App.equip(mut app: App, mut runner: ui.app.Runner<Pane, Msg>) needs { Mac
     if app.focus.place.is_none() {
         let _ = runner.with_window(.Main) { mut w => app.focus.place = corner(w) }
         Mac.show_titlebar("Zucchini")
-        Mac.round_window("Zucchini Focus Widget", WIDGET_HEIGHT / 2.0)
+    }
+    if app.focus.widget == .Opening {
+        let _ = runner.with_window(.Widget) { mut _w =>
+            Mac.round_window(WIDGET_TITLE, WIDGET_HEIGHT / 2.0)
+            app.focus.widget = .Open
+        }
     }
     let _ = runner.with_window(.Main) { mut w =>
         app.prefs.shortcuts.toggle.follow(mut w, TOGGLE_KEY, app.prefs.saved.toggle_shortcut)

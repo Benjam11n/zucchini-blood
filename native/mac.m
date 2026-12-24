@@ -143,25 +143,33 @@ void zuc_activate(void) {
 
 // MARK: Windows
 
+/// The newest window with a title: one that was closed can stay around for a while.
 static NSWindow *window_named(const uint8_t *title, size_t length) {
     NSString *name = text(title, length);
-    for (NSWindow *window in NSApp.windows) if ([window.title isEqualToString:name]) return window;
-    return nil;
+    NSWindow *newest = nil;
+    for (NSWindow *window in NSApp.windows) {
+        if ([window.title isEqualToString:name] && window.windowNumber > newest.windowNumber) newest = window;
+    }
+    return newest;
 }
 
 /// Shows the usual title bar over the content, which the toolkit hides.
 void zuc_show_titlebar(const uint8_t *title, size_t length) {
-    NSWindow *window = window_named(title, length);
-    window.titlebarAppearsTransparent = NO;
-    window.titleVisibility = NSWindowTitleVisible;
+    @autoreleasepool {
+        NSWindow *window = window_named(title, length);
+        window.titlebarAppearsTransparent = NO;
+        window.titleVisibility = NSWindowTitleVisible;
+    }
 }
 
 /// Cuts the corners of a window without a title bar.
 void zuc_round_window(const uint8_t *title, size_t length, float radius) {
-    NSWindow *window = window_named(title, length);
-    window.contentView.layer.cornerRadius = radius;
-    window.contentView.layer.masksToBounds = YES;
-    [window invalidateShadow];
+    @autoreleasepool {
+        NSWindow *window = window_named(title, length);
+        window.contentView.layer.cornerRadius = radius;
+        window.contentView.layer.masksToBounds = YES;
+        [window invalidateShadow];
+    }
 }
 
 // MARK: Colors
