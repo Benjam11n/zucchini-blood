@@ -24,8 +24,8 @@ fn pomodoro_fields(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
         setting_row(mut v, "cycles", "Long break after", note, wrong, 80.0, w, p) { mut v =>
             number_box(app, mut v, "Long break after", .Cycles, wrong.is_some(), p)
         }
-        shortcut_row(app, mut v, false, w, p)
-        shortcut_row(app, mut v, true, w, p)
+        shortcut_row(app, mut v, .Toggle, w, p)
+        shortcut_row(app, mut v, .Reset, w, p)
     }
 }
 
@@ -36,24 +36,34 @@ fn length_row(app: App, mut v: ui.View<Msg>, which: Length, note: str, w: f32, p
     }
 }
 
-/// The global shortcut that resets the timer, or the one that starts and pauses it.
-fn shortcut_row(app: App, mut v: ui.View<Msg>, resets: bool, w: f32, p: Palette) {
+/// What a global shortcut does to the timer: start and pause it, or reset it.
+@derive(Copy, Eq)
+enum ShortcutUse { Toggle, Reset }
+
+fn shortcut_row(app: App, mut v: ui.View<Msg>, does: ShortcutUse, w: f32, p: Palette) {
     let s = app.settings
-    let field: Field = if resets { .ResetShortcut } else { .ToggleShortcut }
-    let (key, label, text) = if resets { ("reset", "Global reset shortcut", s.reset_shortcut.clone()) }
-        else { ("toggle", "Global start/pause/resume shortcut", s.toggle_shortcut.clone()) }
-    let first = if resets { Settings {}.reset_shortcut } else { Settings {}.toggle_shortcut }
-    let note = if resets { "Enter an accelerator like $first." }
-        else { "Uses standard system modifiers only. Globe/Fn is not supported." }
+    let first = Settings {}.shortcut(does)
+    let text = s.shortcut(does)
+    let (field, key, label, note) = match does {
+        .Toggle => (Field.ToggleShortcut, "toggle", "Global start/pause/resume shortcut",
+            "Uses standard system modifiers only. Globe/Fn is not supported.")
+        .Reset => (Field.ResetShortcut, "reset", "Global reset shortcut", "Enter an accelerator like $first.")
+    }
     let wrong = app.problem(field)
     setting_row(mut v, key, label, note, wrong, 220.0, w, p) { mut v =>
         let shape = input_box(mut v, text, .Fixed { pt: 160.0 }, p, wrong.is_some())
-        v.field("shortcut", label, text, shape) { move text => .Change(s.with_shortcut(resets, text)) }
-        button(mut v, "reset", "Reset", Look { variant: .Ghost, size: .Small }, p, .Change(s.with_shortcut(resets, first)))
+        v.field("shortcut", label, text, shape) { move text => .Change(s.with_shortcut(does, text)) }
+        button(mut v, "reset", "Reset", Look { variant: .Ghost, size: .Small }, p, .Change(s.with_shortcut(does, first)))
     }
 }
 
-fn Settings.with_shortcut(s: Settings, resets: bool, text: str) -> Settings {
-    if resets { Settings { reset_shortcut: text.clone(), ..s.clone() } }
-    else { Settings { toggle_shortcut: text.clone(), ..s.clone() } }
+fn Settings.shortcut(s: Settings, does: ShortcutUse) -> str {
+    match does { .Toggle => s.toggle_shortcut.clone(), .Reset => s.reset_shortcut.clone() }
+}
+
+fn Settings.with_shortcut(s: Settings, does: ShortcutUse, text: str) -> Settings {
+    match does {
+        .Toggle => Settings { toggle_shortcut: text.clone(), ..s.clone() }
+        .Reset => Settings { reset_shortcut: text.clone(), ..s.clone() }
+    }
 }

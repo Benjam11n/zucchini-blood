@@ -5,7 +5,8 @@ pub fn replay(script: str) needs { sql.Db, std.sys.Clock, std.sys.Stdio } fails 
     for line in script.trim().lines() {
         let words = line.split("|")
         at = zucchini.local(zucchini.millis(words[0])?)?
-        replay_line(words, at) catch { sql.Error.NotFound => (), _ => ? }
+        // The Electron service refuses commands about a missing habit too, and the script goes on.
+        if (try replay_line(words, at)) is .Err(e) && !(e is .NotFound) { fail e }
     }
     zucchini.settle_days(at.date)?
     report(at.date)?
@@ -15,7 +16,7 @@ fn number(words: [str], i: u64) -> i64 { std.num.parse_i64(words[i]) ?? 0 }
 
 fn category(name: str) -> zucchini.Category fails { sql.Error } { sql.FromVal.from_val<zucchini.Category>(sql.text(name))? }
 
-fn replay_line(w: [str], at: zucchini.Moment) needs { sql.Db, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+fn replay_line(w: [str], at: zucchini.Moment) needs { sql.Db } fails { sql.Error } {
     let id = if w.len() > 2 { number(w, 2) } else { 0 }
     let command: zucchini.Command = match w[1] {
         "create" => .CreateHabit(zucchini.HabitDraft {

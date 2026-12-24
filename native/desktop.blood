@@ -46,34 +46,28 @@ pub fn next_signal() -> Option<Signal> needs { Mac } {
     }
 }
 
-/// Paths are at most 1024 bytes on macOS.
-fn path_from(buf: [u8], length: i32) -> Option<str> {
+/// The path that `write` puts in a buffer, unless it gives -1. Paths are at most 1024 bytes on macOS.
+fn path_from(write: |mut [u8]| -> i32) -> Option<str> {
+    let buf = [0u8; 1024]
+    let length = write(mut buf)
     if length < 0 || length.to_u64() > buf.len() { return .None }
     let path = try { std.text.from_utf8_slice(buf[0..length.to_u64()])? } catch { std.Malformed { .. } => return .None }
     .Some(path)
 }
 
 pub fn choose_backup() -> Option<str> needs { Mac } {
-    let buf: [u8; 1024] = [0u8; 1024]
-    let n = Mac.choose_database("Choose Zucchini backup to restore", "Preview backup", mut buf)
-    path_from(buf, n)
+    path_from(|mut buf| Mac.choose_database("Choose Zucchini backup to restore", "Preview backup", mut buf))
 }
 
 pub fn choose_backup_target(name: str) -> Option<str> needs { Mac } {
-    let buf: [u8; 1024] = [0u8; 1024]
-    let n = Mac.save_database("Export Zucchini backup", name, mut buf)
-    path_from(buf, n)
+    path_from(|mut buf| Mac.save_database("Export Zucchini backup", name, mut buf))
 }
 
 pub fn choose_csv_folder() -> Option<str> needs { Mac } {
-    let buf: [u8; 1024] = [0u8; 1024]
-    let n = Mac.choose_folder("Export Zucchini CSV data", "Export CSV", mut buf)
-    path_from(buf, n)
+    path_from(|mut buf| Mac.choose_folder("Export Zucchini CSV data", "Export CSV", mut buf))
 }
 
 /// The folder with fonts, images and migrations: inside the app bundle, or the checkout without one.
 pub fn asset_folder() -> str needs { Mac } {
-    let buf: [u8; 1024] = [0u8; 1024]
-    let n = Mac.resources(mut buf)
-    path_from(buf, n) ?? "."
+    path_from(|mut buf| Mac.resources(mut buf)) ?? "."
 }

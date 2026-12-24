@@ -21,20 +21,24 @@ pub extern service SQLite {
     fn snapshot(from_db: u64, into: u64) -> i32 = "zdb_snapshot"
 }
 
+/// SQLite's result codes.
+const ROW: i32 = 100
+const DONE: i32 = 101
+
 fn checked(code: i32) fails { sql.Error } {
     match code {
         0 => ()
-        5 | 6 => fail .Busy
-        19 => fail .Constraint
-        1 => fail .Syntax { at: 0 }
-        11 | 26 => fail .Decode
-        21 => fail .Usage
+        1 => fail .Syntax { at: 0 }   // ERROR
+        5 | 6 => fail .Busy           // BUSY, LOCKED
+        11 | 26 => fail .Decode       // CORRUPT, NOTADB
+        19 => fail .Constraint        // CONSTRAINT
+        21 => fail .Usage             // MISUSE
         _ => fail .Connection
     }
 }
 
 fn read_column(stmt: u64, i: i32, name: i32) -> str needs { SQLite } fails { sql.Error } {
-    let small: [u8; 128] = [0u8; 128]
+    let small = [0u8; 128]
     let len = SQLite.read_text(stmt, i, name, mut small)
     if len < 0 { fail .Decode }
     if len <= 128 {
@@ -63,20 +67,19 @@ fn run_statement(db: u64, kind: sql.BatchKind, s: str, params: [sql.Val]) -> sql
         checked(code)?
     }
     let count = SQLite.columns(stmt).to_u64()
-    let columns: Vec<str> = []
+    let columns: Vec<str> = [read_column(stmt, i.to_i32(), 1)? for i in 0..count]
     let items: Vec<sql.Record> = []
-    for i in 0..count { columns.push(read_column(stmt, i.to_i32(), 1)?) }
     loop {
         let step = SQLite.step(stmt)
-        if step == 101 { break }
-        if step != 100 { checked(step)?; fail .Internal }
+        if step == DONE { break }
+        if step != ROW { checked(step)?; fail .Internal }
         let vals = Vec.with_capacity<sql.Val>(count)
         for i in 0..count {
             let n = i.to_i32()
             let value: sql.Val = match SQLite.kind(stmt, n) {
-                1 => .Int(SQLite.read_int(stmt, n))
-                3 => .Text(read_column(stmt, n, 0)?)
-                5 => .Null
+                1 => .Int(SQLite.read_int(stmt, n))    // INTEGER
+                3 => .Text(read_column(stmt, n, 0)?)   // TEXT
+                5 => .Null                             // NULL
                 _ => fail .Decode
             }
             vals.push(move value)

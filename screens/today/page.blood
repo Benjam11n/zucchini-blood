@@ -12,7 +12,7 @@ const STRIP_DAYS: u64 = 14
 
 /// The last days as rings, newest on the right.
 fn day_strip(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
-    let days: Vec<PastDay> = [d for d in app.board.recent if d.summary.date.days < app.at.date.days]
+    let days: Vec<PastDay> = [d.clone() for d in app.board.recent if d.summary.date.days < app.at.date.days]
     if days.is_empty() { return }
     days.truncate(STRIP_DAYS)
     days.reverse()

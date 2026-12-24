@@ -1,6 +1,6 @@
 namespace zucchini
 
-@derive(Copy, Eq)
+@derive(Eq)
 pub struct PastDay {
     summary: Summary
     rings: Rings
@@ -105,7 +105,7 @@ pub fn contribution_cells(days: [PastDay], year: Period, today: Date) -> Vec<Cel
     let by_date = Map.new<Date, PastDay>()
     for d in days {
         most = std.num.max(most, d.rings.total().done)
-        by_date.insert(d.summary.date, d)
+        by_date.insert(d.summary.date, d.clone())
     }
     let cells: Vec<Cell> = []
     for n in year.start.sunday().days..year.end.sunday().days + 7 {

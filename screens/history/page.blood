@@ -169,7 +169,7 @@ fn table_row(mut v: ui.View<Msg>, pad: f32, cell: |mut ui.View<Msg>, u64, ui.Siz
     }
 }
 
-fn day_row(d: PastDay, chosen: bool, today: bool, mut v: ui.View<Msg>, p: Palette) {
+priv fn day_row(d: PastDay, chosen: bool, today: bool, mut v: ui.View<Msg>, p: Palette) {
     let shade = if chosen { p.mix(p.primary, 0.05) } else { p.surface }
     let style = v.style(ui.Style { bg: .Some(ink(shade)), hover_bg: .Some(ink(if chosen { shade } else { p.mix(p.muted, 0.35) })) })
     let date = d.summary.date

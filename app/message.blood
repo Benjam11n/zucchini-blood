@@ -15,7 +15,7 @@ pub enum Msg {
     // Today
     OpenDay(Date)
     CloseDay
-    Move { back: bool, unfinished: bool }
+    Move(Step)
     Act
     Subtract
 

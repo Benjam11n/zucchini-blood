@@ -11,7 +11,7 @@ fn App.change(mut app: App, move settings: Settings) {
         else { .Some(app.at.ms + SAVE_DELAY) }
 }
 
-fn App.store_settings(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+fn App.store_settings(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs } fails { sql.Error } {
     app.prefs.due = .None
     app.prefs.failed = (try save_settings(app.settings)) is .Err(_)
     if app.prefs.failed { return }
@@ -20,7 +20,7 @@ fn App.store_settings(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs, 
 }
 
 /// Brings the timer, the menu bar, the login items and the reminders in line with the saved settings.
-fn App.apply_settings(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+fn App.apply_settings(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs } fails { sql.Error } {
     let s = app.prefs.saved.clone()
     if app.focus.timer.stage is .Idle { app.focus.timer.length = s.plan.focus * 1000 }
     let icon = "${app.paths.images()}/${Picture.Logo.file()}"

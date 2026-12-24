@@ -93,8 +93,8 @@ pub struct Preferences {
     /// Minutes typed for the weekly and the monthly focus goal.
     weekly: Option<str> = .None
     monthly: Option<str> = .None
-    /// What the last action on the data led to, and whether that is an error.
-    result: Option<(str, bool)> = .None
+    /// What the last action on the data led to.
+    result: Option<DataResult> = .None
     shortcuts: Shortcuts = Shortcuts {}
 }
 
@@ -191,7 +191,7 @@ pub fn App.problem(app: App, field: Field) -> Option<str> {
 
 pub fn HistoryState.month(h: HistoryState) -> Vec<PastDay> {
     let first = h.shown().first()
-    [d for d in h.days if d.summary.date.first() == first]
+    [d.clone() for d in h.days if d.summary.date.first() == first]
 }
 
 /// The date the column beside History is about.

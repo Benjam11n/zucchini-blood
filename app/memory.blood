@@ -14,7 +14,9 @@ fn memory_file(paths: Paths) -> str { "${paths.data}/memory.json" }
 
 /// A file that is missing or damaged only means that nothing is remembered.
 pub fn load_memory(paths: Paths) -> Memory needs { std.sys.Fs } {
-    try { std.json.decode<Memory>(std.sys.Fs.read_text(memory_file(paths))?)? } catch { _ => Memory {} }
+    try { std.json.decode<Memory>(std.sys.Fs.read_text(memory_file(paths))?)? } catch {
+        std.sys.IoError { .. } | std.Malformed { .. } | std.json.Bad { .. } => Memory {}
+    }
 }
 
 pub fn save_memory(m: Memory, paths: Paths) needs { std.sys.Fs } fails { std.sys.IoError } {

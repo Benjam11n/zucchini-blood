@@ -1,6 +1,9 @@
 namespace zucchini
 
-pub enum BackupFault {
+/// A file that cannot replace the user's data.
+pub struct BadBackup { problem: BackupProblem }
+
+pub enum BackupProblem {
     Unreadable
     Corrupt
     UnexpectedTable(str)
@@ -8,8 +11,8 @@ pub enum BackupFault {
     MissingColumn { table: str, column: str }
 }
 
-pub fn BackupFault.text(f: BackupFault) -> str {
-    match f {
+pub fn BackupProblem.text(problem: BackupProblem) -> str {
+    match problem {
         .Unreadable => "This file is not a readable Zucchini backup."
         .Corrupt => "SQLite integrity check failed."
         .UnexpectedTable(t) => "Backup contains an unexpected table: $t."
@@ -41,22 +44,22 @@ fn columns(table: str) -> Vec<str> needs { sql.Db } fails { sql.Error } {
 }
 
 /// Checks the open database before anything of it replaces the user's data.
-fn check_backup() needs { sql.Db } fails { sql.Error, BackupFault } {
-    if sql.scalar<str>("PRAGMA integrity_check(1)", [])? != "ok" { fail .Corrupt }
+fn check_backup() needs { sql.Db } fails { sql.Error, BadBackup } {
+    if sql.scalar<str>("PRAGMA integrity_check(1)", [])? != "ok" { fail BadBackup { problem: .Corrupt } }
     let known = tables()
     for t in retired_tables() { known.push(t.clone()) }
     let present: Vec<str> = []
     for t in sql.query_as<Name>("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'", [])? {
-        if t.name != "__drizzle_migrations" && !known.contains(t.name) { fail .UnexpectedTable(t.name.clone()) }
+        if t.name != "__drizzle_migrations" && !known.contains(t.name) { fail BadBackup { problem: .UnexpectedTable(t.name.clone()) } }
         present.push(t.name.clone())
     }
     for line in REQUIRED.trim().lines() {
         let words = line.split(" ")
-        if !present.contains(words[0]) { fail .MissingTable(words[0].clone()) }
+        if !present.contains(words[0]) { fail BadBackup { problem: .MissingTable(words[0].clone()) } }
         let found = columns(words[0])?
         for column in words {
             if column != words[0] && !found.contains(column) {
-                fail .MissingColumn { table: words[0].clone(), column: column.clone() }
+                fail BadBackup { problem: .MissingColumn { table: words[0].clone(), column: column.clone() } }
             }
         }
     }
@@ -114,12 +117,11 @@ fn preview_backup(path: str, stat: std.sys.Stat) -> BackupPreview needs { sql.Db
 }
 
 pub fn file_name(path: str) -> str {
-    let cut = std.text.rfind(path, "/") catch { std.NotFound => return path.clone() }
-    path[cut + 1..path.len()].clone()
+    std.path.file_name(path) ?? path.clone()
 }
 
 /// Opens the file read-only, so looking at a backup never changes it.
-pub fn inspect_backup(path: str) -> BackupPreview needs { SQLite, std.sys.Fs } fails { BackupFault } {
+pub fn inspect_backup(path: str) -> BackupPreview needs { SQLite, std.sys.Fs } fails { BadBackup } {
     try {
         let stat = std.sys.Fs.stat(path)?
         provide { Database(path, .Read) } {
@@ -127,13 +129,8 @@ pub fn inspect_backup(path: str) -> BackupPreview needs { SQLite, std.sys.Fs } f
             return preview_backup(path, stat)?
         }
     } catch {
-        std.sys.IoError { .. } => fail .Unreadable
-        BackupFault.Corrupt => fail .Corrupt
-        BackupFault.Unreadable => fail .Unreadable
-        BackupFault.UnexpectedTable(t) => fail .UnexpectedTable(t)
-        BackupFault.MissingTable(t) => fail .MissingTable(t)
-        BackupFault.MissingColumn { table, column } => fail .MissingColumn { table, column }
-        _ => fail .Unreadable
+        BadBackup { problem } => fail BadBackup { problem }
+        _ => fail BadBackup { problem: .Unreadable }
     }
 }
 
@@ -148,7 +145,7 @@ pub fn backup_name(day: Date) -> str { "zucchini-backup-${day.key().replace("-",
 /// Swaps in a checked backup. The current data is kept beside the database first,
 /// and comes back if the backup cannot be brought up to date.
 pub fn restore_backup(source: str, folder: str, migrations: str, ms: i64)
-    needs { sql.Db, Snapshots, SQLite, std.sys.Fs } fails { sql.Error, BackupFault } {
+    needs { sql.Db, Snapshots, SQLite, std.sys.Fs } fails { sql.Error, BadBackup } {
     let _ = inspect_backup(source)?
     let safety = "$folder/zucchini-before-import-${compact(ms).replace("-", "")}${three(ms % 1000)}.db"
     Snapshots.export_to(safety)?

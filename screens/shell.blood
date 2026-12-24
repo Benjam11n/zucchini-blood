@@ -60,10 +60,10 @@ fn cover_rest(menu: Menu, mut v: ui.View<Msg>, nav: f32, beside: f32) {
 
 /// The keys that move between the rows of Today and change them.
 fn row_keys(mut v: ui.View<Msg>) {
-    v.key(.Down, ui.Mods {}, .Move { back: false, unfinished: false })
-    v.key(.Up, ui.Mods {}, .Move { back: true, unfinished: false })
-    v.key(.Char { ch: 'n' }, ui.Mods {}, .Move { back: false, unfinished: true })
-    v.key(.Char { ch: 'n' }, ui.Mods { shift: true }, .Move { back: true, unfinished: true })
+    v.key(.Down, ui.Mods {}, .Move(.Down))
+    v.key(.Up, ui.Mods {}, .Move(.Up))
+    v.key(.Char { ch: 'n' }, ui.Mods {}, .Move(.NextUnfinished))
+    v.key(.Char { ch: 'n' }, ui.Mods { shift: true }, .Move(.PreviousUnfinished))
     for key in [ui.KeyIn.Space, .Enter, .Right] { v.key(key, ui.Mods {}, .Act) }
     v.key(.Left, ui.Mods {}, .Subtract)
 }

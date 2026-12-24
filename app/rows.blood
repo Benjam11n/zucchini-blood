@@ -29,21 +29,22 @@ pub fn Board.habit(b: Board, id: i64) -> Option<Routine> {
 fn Board.row_done(b: Board, row: Row) -> bool {
     match row {
         .Habit(id) => match b.habit(id) { .Some(h) => h.done(), .None => false }
-        .Carry { habit, source } => {
-            for k in b.today.carried { if k.id == habit && k.source == source { return k.done } }
-            false
-        }
+        .Carry { habit, source } => b.today.carried.any(|k| k.id == habit && k.source == source && k.done)
     }
 }
 
-/// The next row after the cursor, around the ends, or the next unfinished one.
-pub fn Board.step(b: Board, cursor: Option<Row>, back: bool, unfinished: bool) -> Option<Row> {
+/// Where the keyboard takes the cursor.
+@derive(Copy, Eq)
+pub enum Step { Down, Up, NextUnfinished, PreviousUnfinished }
+
+/// The row a step away from the cursor, going on around the ends.
+pub fn Board.step(b: Board, cursor: Option<Row>, step: Step) -> Option<Row> {
     let rows = b.rows()
     let n = rows.len()
     let at: u64 = match cursor { .Some(row) => rows.find_index(|r| r == row) ?? 0, .None => 0 }
-    for step in 1..n + 1 {
-        let row = rows[(if back { at + n - step } else { at + step }) % n]
-        if !unfinished || !b.row_done(row) { return .Some(row) }
+    for by in 1..n + 1 {
+        let row = rows[match step { .Down | .NextUnfinished => at + by, .Up | .PreviousUnfinished => at + n - by } % n]
+        if step is (.Down | .Up) || !b.row_done(row) { return .Some(row) }
     }
     .None
 }

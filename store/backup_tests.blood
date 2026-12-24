@@ -33,8 +33,8 @@ test "a backup restores, keeps a safety copy, and refuses other databases" {
 
         sql.exec_script("CREATE TABLE notes(a)")?
         Snapshots.export_to("$root/other.db")?
-        assert (try inspect_backup("$root/other.db")) is .Err(.UnexpectedTable(_))
+        assert (try inspect_backup("$root/other.db")) is .Err(BadBackup { problem: .UnexpectedTable(_) })
         std.sys.write_text("$root/text.db", "not a database at all, just some text")?
-        assert (try inspect_backup("$root/text.db")) is .Err(.Unreadable)
+        assert (try inspect_backup("$root/text.db")) is .Err(BadBackup { problem: .Unreadable })
     }
 }

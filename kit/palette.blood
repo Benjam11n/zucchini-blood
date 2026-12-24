@@ -2,7 +2,7 @@ namespace zucchini
 
 /// The colors of one theme, as 0xRRGGBB. The app is drawn on opaque surfaces, so a color with an
 /// alpha in the design is mixed with the surface under it by `over`.
-@derive(Copy, Eq)
+@derive(Eq)
 pub struct Palette {
     dark: bool
     background: u32

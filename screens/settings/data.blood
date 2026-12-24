@@ -15,8 +15,8 @@ fn data_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
         setting_row(mut v, "clear", "Clear data", note, .None, 106.0, inner, p) { mut v =>
             button(mut v, "do", "Clear data", Look { variant: .Destructive, size: .Small, icon: .Some(.Trash2) }, p, .Show(.ClearData))
         }
-        if app.prefs.result is .Some((text, bad)) {
-            message_box(mut v, "result", text, inner, if bad { p.destructive } else { p.muted_text }, p)
+        if app.prefs.result is .Some(result) {
+            message_box(mut v, "result", result.text, inner, if result.failed { p.destructive } else { p.muted_text }, p)
         }
     }
 }

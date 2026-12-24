@@ -41,8 +41,8 @@ fn App.act(mut app: App, move msg: Msg, mut cmds: ui.Cmds<Msg>)
 
         .OpenDay(day) => app.past = day_detail(day, app.board.today)?
         .CloseDay => app.past = .None
-        .Move { back, unfinished } => {
-            app.cursor = app.board.step(app.cursor, back, unfinished)
+        .Move(step) => {
+            app.cursor = app.board.step(app.cursor, step)
             app.pointing = false
             app.hovered = .None
         }

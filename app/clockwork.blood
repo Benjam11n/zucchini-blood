@@ -96,7 +96,7 @@ fn App.snooze_until(mut app: App, until: Option<i64>) needs { sql.Db } fails { s
 }
 
 /// Makes up for reminders and backups that were due while the app could not run.
-fn App.make_up(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError } {
+fn App.make_up(mut app: App) needs { sql.Db, Snapshots, Mac, std.sys.Fs } fails { sql.Error } {
     app.remind(catch_up(app.reminders, app.settings, app.at))?
     let backup: Option<bool> = try run_backup_if_due(app.settings.backup, app.paths.backups(), app.at.ms)
     if backup.is_none() { app.warn("The automatic backup did not work.") }
