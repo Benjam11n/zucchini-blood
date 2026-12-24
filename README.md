@@ -23,3 +23,7 @@ Measured in December 2026 on an M3 Pro Mac, using release builds with the same d
 - Blood's CPU with the timer running is approximate: runs ranged from 4.7% to 11.7%. Its UI toolkit wakes about 60 times a second while the Focus Widget is showing.
 - Blood's idle figures come from short checks on the finished build. The rest were measured just before a final cleanup and not repeated.
 - Weekly review times cover loading the data, not drawing the page.
+
+## License
+
+[MIT](LICENSE). The fonts and icons in `assets/fonts` keep their own licenses, which are in that folder.
