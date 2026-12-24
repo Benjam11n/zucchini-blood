@@ -44,6 +44,9 @@ static int32_t give(NSString *value, uint8_t *out, size_t room) {
 /// A click on the icon in the Dock.
 - (void)reopen:(NSAppleEventDescriptor *)event reply:(NSAppleEventDescriptor *)reply { signal_app(SIGNAL_OPEN); }
 
+/// Quit in the Dock, or the end of the session.
+- (void)quit:(NSAppleEventDescriptor *)event reply:(NSAppleEventDescriptor *)reply { signal_app(SIGNAL_QUIT); }
+
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
        willPresentNotification:(UNNotification *)notification
          withCompletionHandler:(void (^)(UNNotificationPresentationOptions))done {
@@ -154,6 +157,21 @@ void zuc_activate(void) {
     @autoreleasepool {
         for (NSWindow *window in NSApp.windows) if (window.miniaturized) [window deminiaturize:nil];
         [NSApp activateIgnoringOtherApps:YES];
+    }
+}
+
+/// Lets the app quit when macOS or Command+Q asks, which the toolkit takes for closing the window.
+/// Call it once a window is open: the system sets its own answers before.
+void zuc_follow_quit(void) {
+    @autoreleasepool {
+        [NSAppleEventManager.sharedAppleEventManager setEventHandler:delegate andSelector:@selector(quit:reply:)
+                                                       forEventClass:kCoreEventClass andEventID:kAEQuitApplication];
+        for (NSMenuItem *item in NSApp.mainMenu.itemArray.firstObject.submenu.itemArray) {
+            if (![item.keyEquivalent isEqualToString:@"q"]) continue;
+            item.target = delegate;
+            item.action = @selector(menuItem:);
+            item.tag = SIGNAL_QUIT;
+        }
     }
 }
 

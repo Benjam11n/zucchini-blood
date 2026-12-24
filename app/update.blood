@@ -115,7 +115,6 @@ priv fn App.act(mut app: App, move msg: Msg, mut cmds: ui.Cmds<Msg>)
             app.tick()?
         }
         .Close => app.hidden = true
-        .Quit => cmds.quit()
     }
 }
 
