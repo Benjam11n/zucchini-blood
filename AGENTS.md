@@ -41,8 +41,13 @@ The app has its own database, `~/Library/Application Support/Zucchini Blood/zucc
 
 `main.blood` opens the data and runs the loop. Tests are beside what they test, in `*_tests.blood`.
 
+## Fonts
+
+`tools/build_fonts.py` makes the text faces from DM Sans and the icon face from Lucide. Both licenses allow that and are in `assets/fonts`. Do not use Satoshi, the Electron app's font: its license forbids changing the files and sharing them.
+
 ## Differences from the Electron app
 
+- The text is in DM Sans instead of Satoshi.
 - macOS only. Windows has not been tried.
 - There is no updater. The Electron app's only works on Windows.
 - Restoring and clearing data take effect at once, without a restart.

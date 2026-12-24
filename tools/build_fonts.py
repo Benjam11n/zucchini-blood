@@ -1,25 +1,27 @@
-"""Builds the faces in assets/fonts from the Electron app's Satoshi and Lucide.
+"""Builds the faces in assets/fonts from DM Sans and the Electron app's Lucide icons.
 
 The UI toolkit has no letter-spacing and no SVG, so tracking is baked into the
-advances of each Satoshi cut and every icon becomes one glyph of an icon face.
+advances of each DM Sans cut and every icon becomes one glyph of an icon face.
 Electron draws text with the macOS font smoothing, which thickens it, and Blood
-does not, so the strokes of each cut are thickened by about the same amount.
+does not, so each cut is a little heavier than its name says.
 
 Usage: node lucide_svgs.mjs <apps/desktop> > svgs.json
-       python build_fonts.py <apps/desktop> svgs.json
-Needs: fonttools brotli shapely svgpathtools
+       python build_fonts.py <DMSans[opsz,wght].ttf> svgs.json
+Needs: fonttools shapely svgpathtools
+DM Sans: https://github.com/google/fonts/tree/main/ofl/dmsans
 """
 
 import json
-import math
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from statistics import median
 
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
+from fontTools.varLib.instancer import instantiateVariableFont
 from shapely import LineString, unary_union
 from shapely.geometry.polygon import orient
 from svgpathtools import Line, parse_path
@@ -27,24 +29,24 @@ from svgpathtools import Line, parse_path
 ROOT = Path(__file__).parent.parent
 FONTS = ROOT / "assets" / "fonts"
 
-# em per character, from the tracking-* utilities the app uses. The cuts named for
-# numbers also swap in tabular digits, for the app's tabular-nums.
+# em per character. The cuts named for numbers also give every digit the same width.
 CUTS = {
     "normal": -0.01,
-    "tight": -0.035,
-    "tighter": -0.06,
-    "wide": 0.015,
-    "wider": 0.04,
-    "widest": 0.09,
-    "figures": -0.01,
-    "metric": -0.035,
-    "timer": -0.04,
-    "display": -0.035,
+    "tight": -0.04,
+    "tighter": -0.05,
+    "wide": 0.01,
+    "wider": 0.035,
+    "widest": 0.08,
+    "figures": -0.02,
+    "metric": -0.02,
+    "timer": -0.01,
+    "display": -0.025,
 }
 TABULAR = {"figures", "metric", "timer"}
-# em added to the width of strokes. Smoothing adds a fixed width, so less for the large cuts.
-THICKEN = {"metric": 0.01, "timer": 0.01, "display": 0.01}
-THICKEN_TEXT = 0.021
+# The cuts for large text use the shapes that DM Sans draws for it.
+LARGE = {"metric", "timer", "display"}
+# DM Sans has larger lowercase letters than most faces, so text is drawn a little smaller.
+TEXT_SCALE = 0.95
 FACES = [
     (400, "normal"), (500, "normal"), (700, "normal"),
     (500, "tight"), (700, "tight"), (700, "tighter"),
@@ -57,62 +59,30 @@ FIRST_ICON = 0xE000
 
 
 def use_tabular_digits(font: TTFont) -> None:
-    """Points the digits straight at their tnum forms."""
-    gsub = font["GSUB"].table
-    feature = next(f.Feature for f in gsub.FeatureList.FeatureRecord if f.FeatureTag == "tnum")
-    swaps = {}
-    for index in feature.LookupListIndex:
-        for table in gsub.LookupList.Lookup[index].SubTable:
-            swaps |= getattr(table, "ExtSubTable", table).mapping
-    for table in font["cmap"].tables:
-        for digit in range(ord("0"), ord("9") + 1):
-            if digit in table.cmap:
-                table.cmap[digit] = swaps.get(table.cmap[digit], table.cmap[digit])
-
-
-def unit(a, b):
-    x, y = b[0] - a[0], b[1] - a[1]
-    length = math.hypot(x, y)
-    return (x / length, y / length, length) if length else None
-
-
-def thicken_contour(points: list, by: float) -> list:
-    """Moves each point outwards by `by`, along the line that halves its corner."""
-    count, moved = len(points), []
-    for i, point in enumerate(points):
-        before = next((u for k in range(1, count) if (u := unit(points[i - k], point))), None)
-        after = next((u for k in range(1, count) if (u := unit(point, points[(i + k) % count]))), None)
-        if not before or not after:
-            return points
-        turn = 1 + before[0] * after[0] + before[1] * after[1]
-        if turn < 0.0625:
-            moved.append(point)
-            continue
-        dx, dy = -(before[1] + after[1]) / turn, (before[0] + after[0]) / turn
-        moved.append((round(point[0] + dx * by), round(point[1] + dy * by)))
-    return moved
-
-
-def thicken(font: TTFont, em: float) -> None:
-    by = em * font["head"].unitsPerEm / 2
-    glyf = font["glyf"]
-    for name in font.getGlyphOrder():
-        glyph = glyf[name]
-        if glyph.numberOfContours <= 0:
-            continue
-        start, points = 0, list(glyph.coordinates)
-        for end in glyph.endPtsOfContours:
-            points[start:end + 1] = thicken_contour(points[start:end + 1], by)
-            start = end + 1
-        glyph.coordinates = GlyphCoordinates(points)
+    """Gives every digit the width of a typical one, as DM Sans has no such digits of its own.
+    Wider digits are narrowed to fit, and the others are centered."""
+    metrics, glyf, cmap = font["hmtx"].metrics, font["glyf"], font.getBestCmap()
+    digits = [cmap[code] for code in range(ord("0"), ord("9") + 1)]
+    width = round(median(metrics[digit][0] for digit in digits))
+    for digit in digits:
+        advance = metrics[digit][0]
+        fit = min(1, width / advance)
+        shift = (width - advance * fit) / 2
+        glyph = glyf[digit]
+        glyph.coordinates = GlyphCoordinates((round(x * fit + shift), y) for x, y in glyph.coordinates)
         glyph.recalcBounds(glyf)
+        metrics[digit] = (width, glyph.xMin)
+    del font["GPOS"]
 
 
 def text_face(source: Path, weight: int, cut: str) -> None:
-    font = TTFont(source)
+    large = cut in LARGE
+    location = {"opsz": 40, "wght": weight + 30} if large else {"opsz": 14, "wght": weight + 60}
+    font = instantiateVariableFont(TTFont(source), location)
     if cut in TABULAR:
         use_tabular_digits(font)
-    thicken(font, THICKEN.get(cut, THICKEN_TEXT))
+    if not large:
+        font["head"].unitsPerEm = round(font["head"].unitsPerEm / TEXT_SCALE)
     extra = round(CUTS[cut] * font["head"].unitsPerEm)
     metrics = font["hmtx"].metrics
     for glyph, (advance, bearing) in metrics.items():
@@ -120,9 +90,8 @@ def text_face(source: Path, weight: int, cut: str) -> None:
             metrics[glyph] = (advance + extra, bearing)
     for record in font["name"].names:
         if record.nameID in (1, 3, 4, 6, 16):
-            record.string = f"ZucchiniSatoshi-{weight}{cut}"
-    font.flavor = None
-    font.save(FONTS / f"satoshi-{weight}-{cut}.ttf")
+            record.string = f"ZucchiniSans-{weight}{cut}"
+    font.save(FONTS / f"dm-sans-{weight}-{cut}.ttf")
 
 
 def outline(element: ET.Element):
@@ -201,10 +170,10 @@ def icon_module(names: list[str]) -> None:
 
 
 def main() -> None:
-    desktop, svg_file = Path(sys.argv[1]), Path(sys.argv[2])
+    source, svg_file = Path(sys.argv[1]), Path(sys.argv[2])
     FONTS.mkdir(parents=True, exist_ok=True)
     for weight, cut in FACES:
-        text_face(desktop / f"src/renderer/assets/fonts/satoshi-{weight}.woff2", weight, cut)
+        text_face(source, weight, cut)
     svgs = json.loads(svg_file.read_text())
     icon_face(svgs)
     icon_module(list(svgs))
