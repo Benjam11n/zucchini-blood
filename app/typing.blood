@@ -44,10 +44,10 @@ pub fn Settings.typed(s: Settings, typing: Typing) -> Settings {
 }
 
 fn Plan.stretch(mut plan: Plan, which: Length, seconds: i64) {
-    let seconds = std.num.clamp(seconds, 1i64, 3600i64)
+    let length = std.num.clamp(seconds, 1i64, 3600i64)
     match which {
-        .Focus => plan.focus = seconds
-        .ShortRest => plan.short_rest = seconds
-        .LongRest => plan.long_rest = seconds
+        .Focus => plan.focus = length
+        .ShortRest => plan.short_rest = length
+        .LongRest => plan.long_rest = length
     }
 }

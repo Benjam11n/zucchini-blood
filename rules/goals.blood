@@ -8,6 +8,7 @@ pub struct Goal {
     pub target: i64
 }
 
+@derive(Copy)
 pub struct GoalProgress { goal: Goal, minutes: i64 }
 
 pub fn GoalProgress.done(g: GoalProgress) -> bool { g.minutes >= g.goal.target }
@@ -44,9 +45,7 @@ pub fn minutes_in(span: Period) -> i64 needs { sql.Db } fails { sql.Error } {
 }
 
 pub fn progress_on(goals: [Goal], day: Date) -> Vec<GoalProgress> needs { sql.Db } fails { sql.Error } {
-    let out: Vec<GoalProgress> = []
-    for goal in goals { out.push(GoalProgress { goal, minutes: minutes_in(period(goal.frequency, day))? }) }
-    out
+    [GoalProgress { goal, minutes: minutes_in(period(goal.frequency, day))? } for goal in goals]
 }
 
 /// A changed target archives the old goal, so past periods keep the one they had.

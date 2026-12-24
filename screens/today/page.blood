@@ -56,7 +56,7 @@ fn current_day(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     let off = day.status.is_some()
     let daily: Vec<Routine> = [h.clone() for h in day.habits if h.frequency == .Daily && h.due(day.day)]
     let paused: Vec<Routine> = [h.clone() for h in day.habits if h.paused]
-    let done = count(daily, |h| h.done())
+    let done = count_if(daily, |h| h.done())
     let head = ListHead { title: "Today", icon: .ListChecks, done, total: daily.len(), action: .Some("Manage") }
     list_card(mut v, "habits", head, w, p) { mut v, p =>
         let inner = w - CARD_PAD * 2.0
@@ -70,12 +70,6 @@ fn current_day(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
     if !day.carried.is_empty() { carried_card(app, mut v, w, p) }
     let longer: Vec<PeriodRow> = [app.period_row(h) for h in day.habits if h.frequency != .Daily && h.due(day.day)]
     period_card(mut v, day.day, longer, app.board.goals, w, app.settings, p)
-}
-
-fn count<T>(items: [T], keep: |T| -> bool) -> u64 {
-    let n: u64 = 0
-    for item in items { if keep(item) { n += 1 } }
-    n
 }
 
 /// Whether to draw the keyboard cursor on a row.
@@ -116,7 +110,7 @@ fn carried_card(app: App, mut v: ui.View<Msg>, w: f32, p: Palette) {
         title: "Carried over"
         icon: .CalendarPlus
         note: "Due today from yesterday."
-        done: count(carried, |k| k.done)
+        done: count_if(carried, |k| k.done)
         total: carried.len()
     }
     list_card(mut v, "carried", head, w, p) { mut v, p =>
@@ -150,7 +144,7 @@ fn period_card(
     let share: f32 = 0.0
     for r in rows { share += std.num.min(r.count.to_f32() / r.target.to_f32(), 1.0) }
     for g in goals { share += std.num.min(g.minutes.to_f32() / g.goal.target.to_f32(), 1.0) }
-    let done = count(rows, |r| r.count >= r.target) + count(goals, |g| g.done())
+    let done = count_if(rows, |r| r.count >= r.target) + count_if(goals, |g| g.done())
     let head = ListHead { title: "Beyond Today", icon: .CalendarRange, done, total, share: .Some(share / total.to_f32()) }
     list_card(mut v, "periods", head, w, p) { mut v, p =>
         for f in [Frequency.Weekly, .Monthly] { period_rows(mut v, f, day, rows, goals, w - CARD_PAD * 2.0, s, p) }
@@ -181,7 +175,7 @@ fn period_rows(
 }
 
 fn repeats(rows: [PeriodRow], goals: [GoalProgress], f: Frequency) -> bool {
-    count(rows, |r| r.frequency == f) + count(goals, |g| g.goal.frequency == f) > 0
+    count_if(rows, |r| r.frequency == f) + count_if(goals, |g| g.goal.frequency == f) > 0
 }
 
 /// "Tue 22 Dec"
@@ -202,7 +196,7 @@ fn past_day(app: App, past: DayDetail, mut v: ui.View<Msg>, w: f32, p: Palette) 
             daily.push(DailyRow { name: m.name.clone(), color: app.settings.style(m.category).color, done: m.done() })
             categories_of.push(m.category)
         }
-        let done = count(daily, |r| r.done)
+        let done = count_if(daily, |r| r.done)
         let head = ListHead { title: short_day(day), icon: .ListChecks, done, total: daily.len() }
         list_card(mut v, "habits", head, w, p) { mut v, p =>
             if daily.is_empty() { empty_box(mut v, "No daily habits were tracked on this day.", p) { mut _v => } }

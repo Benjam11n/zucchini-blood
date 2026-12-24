@@ -50,12 +50,7 @@ pub fn by_habit(marks: [Mark]) -> Vec<Vec<Mark>> {
 
 fn score_in(marks: [Mark], span: Period) -> Score {
     let sum = Score {}
-    for m in marks {
-        if !span.has(m.end) { continue }
-        let s = m.score()
-        sum.done += s.done
-        sum.total += s.total
-    }
+    for m in marks { if span.has(m.end) { sum.merge(m.score()) } }
     sum
 }
 
@@ -108,7 +103,5 @@ fn Records.minutes(r: Records, span: Period) -> i64 {
 }
 
 fn Records.count(r: Records, span: Period, keep: |Summary| -> bool) -> i64 {
-    let n = 0i64
-    for d in r.days { if span.has(d.date) && keep(d) { n += 1 } }
-    n
+    count_if(r.days, |d| span.has(d.date) && keep(d)).to_i64()
 }

@@ -40,8 +40,7 @@ pub fn Reminder.mascot(r: Reminder) -> str {
 
 /// Habits that can no longer be finished tomorrow.
 pub fn closing_today(habits: [Routine], day: Date) -> bool {
-    for h in habits { if h.due(day) && !h.done() && period(h.frequency, day).end == day { return true } }
-    false
+    habits.any(|h| h.due(day) && !h.done() && period(h.frequency, day).end == day)
 }
 
 fn ReminderLog.quiet(log: ReminderLog, at: Moment) -> bool {

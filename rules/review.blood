@@ -47,7 +47,7 @@ fn habit_reviews(marks: [Mark]) -> Vec<HabitReview> {
     for group in by_habit(marks) {
         let last = group[group.len() - 1]
         let score = Score {}
-        for m in group { score.done += m.score().done; score.total += m.score().total }
+        for m in group { score.merge(m.score()) }
         out.push(HabitReview {
             name: last.name.clone(), category: last.category, frequency: last.frequency, order: last.order, score
         })

@@ -81,8 +81,12 @@ fn Timer.focus(t: Timer, set: str, plan: Plan, now: i64) -> Timer {
 pub fn Timer.toggle(t: Timer, plan: Plan, set: str, now: i64) -> Timer {
     match t.stage {
         .Idle => t.focus(set, plan, now)
-        .Focus { set, started, clock } => Timer { stage: .Focus { set: set.clone(), started, clock: clock.flip(now) }, ..t.clone() }
-        .Break { set, kind, clock } => Timer { stage: .Break { set: set.clone(), kind, clock: clock.flip(now) }, ..t.clone() }
+        .Focus { set: run, started, clock } => Timer {
+            stage: .Focus { set: run.clone(), started, clock: clock.flip(now) }, ..t.clone()
+        }
+        .Break { set: run, kind, clock } => Timer {
+            stage: .Break { set: run.clone(), kind, clock: clock.flip(now) }, ..t.clone()
+        }
     }
 }
 

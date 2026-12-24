@@ -21,7 +21,6 @@ pub struct Leader { name: str, category: Category, score: Score, trend: Vec<i64>
 pub struct Hint { good: bool, title: str, body: str }
 
 /// Completions by time of day, then by weekday from Monday.
-@derive(Copy)
 pub struct Rhythm { counts: [[u64; 7]; 4] = [[0u64; 7]; 4] }
 
 pub fn Rhythm.most(r: Rhythm) -> u64 {
@@ -67,9 +66,7 @@ fn rate_trend(marks: [Mark], parts: [Period]) -> Vec<i64> {
 
 fn metric(now: Period, before: Period, parts: [Period], value: |Period| -> i64) -> Metric {
     let current = value(now)
-    let trend: Vec<i64> = []
-    for p in parts { trend.push(value(p)) }
-    Metric { value: current, change: current - value(before), trend: move trend }
+    Metric { value: current, change: current - value(before), trend: [value(p) for p in parts] }
 }
 
 fn week_bars(marks: [Mark], span: Period) -> Vec<WeekBar> {
@@ -127,17 +124,15 @@ fn hints(marks: [Mark], rate: i64, before: i64, range: i64) -> Vec<Hint> {
         if m.frequency == .Daily {
             let i = weekdays.find_index(|w| w.0.weekday() == m.end.weekday()) ?? weekdays.len()
             if i == weekdays.len() { weekdays.push((m.end, Score {})) }
-            weekdays[i].1.done += s.done
-            weekdays[i].1.total += s.total
+            weekdays[i].1.merge(s)
         }
         let i = kinds.find_index(|k| k.0 == m.category) ?? kinds.len()
         if i == kinds.len() { kinds.push((m.category, Score {})) }
-        kinds[i].1.done += s.done
-        kinds[i].1.total += s.total
+        kinds[i].1.merge(s)
     }
     weekdays.sort_by(|a, b| a.1.percent().cmp(b.1.percent()))
     kinds.sort_by(|a, b| a.1.percent().cmp(b.1.percent()))
-    if weekdays.len() > 0 {
+    if !weekdays.is_empty() {
         let (day, score) = weekdays[0]
         let name = day.label("%A")
         out.push(Hint {
@@ -145,7 +140,7 @@ fn hints(marks: [Mark], rate: i64, before: i64, range: i64) -> Vec<Hint> {
             body: "${name}s have the lowest completion rate at ${score.percent()}%."
         })
     }
-    if kinds.len() > 0 {
+    if !kinds.is_empty() {
         let (category, score) = kinds[kinds.len() - 1]
         out.push(Hint {
             good: true, title: "${category.name()} is your strongest category."

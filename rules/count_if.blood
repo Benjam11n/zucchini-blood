@@ -1,0 +1,8 @@
+namespace zucchini
+
+/// How many of the items `keep` says yes to.
+pub fn count_if<T>(items: [T], keep: |T| -> bool) -> u64 {
+    let n: u64 = 0
+    for item in items { if keep(item) { n += 1 } }
+    n
+}

@@ -19,17 +19,17 @@ fn Rolling.streak(state: Rolling) -> Streak {
 @derive(Copy, sql.Row)
 struct CategoryRun {
     pub category: Category
-    pub current_streak: u64
-    pub best_streak: u64
-    pub last_evaluated_date: Option<Date>
+    pub current_streak: u64 = 0
+    pub best_streak: u64 = 0
+    pub last_evaluated_date: Option<Date> = .None
 }
 
 @derive(Copy, sql.Row)
 struct HabitRun {
     pub habit_id: i64
-    pub current_streak: u64
-    pub best_streak: u64
-    pub last_evaluated_date: Option<Date>
+    pub current_streak: u64 = 0
+    pub best_streak: u64 = 0
+    pub last_evaluated_date: Option<Date> = .None
 }
 
 /// Only an unfinished day with no outstanding carry may be moved. A second miss
@@ -81,24 +81,16 @@ fn snapshot_scores(day: Date) -> Rings needs { sql.Db } fails { sql.Error } {
 fn advance_categories(day: Date, carried: [Carry], status: Option<Excuse>, runs: [CategoryRun]) needs { sql.Db } fails { sql.Error } {
     let rings = snapshot_scores(day)?
     for c in categories() {
-        let run: u64 = 0
-        let best: u64 = 0
-        let settled = false
-        for r in runs {
-            if r.category == c {
-                run = r.current_streak
-                best = r.best_streak
-                if r.last_evaluated_date is .Some(d) { settled = d.days >= day.days }
-            }
-        }
-        if settled { continue }
+        let before = match runs.find_index(|r| r.category == c) { .Some(i) => runs[i], .None => CategoryRun { category: c } }
+        if before.last_evaluated_date is .Some(d) && d.days >= day.days { continue }
+        let run = before.current_streak
         let score = rings.scores[c.index()]
         if !day_off(status) && score.total > 0 {
             if score.complete() && (run == 0 || !blocked_by_carry(carried, c)) { run += 1 }
             else if status != .Some(.Moved) { run = 0 }
         }
         let _ = sql.exec("INSERT OR REPLACE INTO category_streak_state(category,current_streak,best_streak,last_evaluated_date) VALUES(?,?,?,?)",
-            [sql.text(c.name()), sql.int(run.to_i64()), sql.int(std.num.max(best,run).to_i64()), sql.text(day.key())])?
+            [sql.text(c.name()), sql.int(run.to_i64()), sql.int(std.num.max(before.best_streak, run).to_i64()), sql.text(day.key())])?
     }
 }
 
@@ -106,23 +98,15 @@ fn advance_habits(day: Date, habits: [Routine], carried: [Carry], neutral: bool,
     needs { sql.Db } fails { sql.Error } {
     for h in habits {
         if h.frequency != .Daily { continue }
-        let run: u64 = 0
-        let best: u64 = 0
-        let settled = false
-        for r in runs {
-            if r.habit_id != h.id { continue }
-            run = r.current_streak
-            best = r.best_streak
-            if r.last_evaluated_date is .Some(d) { settled = d.days >= day.days }
-        }
-        if settled { continue }
+        let before = match runs.find_index(|r| r.habit_id == h.id) { .Some(i) => runs[i], .None => HabitRun { habit_id: h.id } }
+        if before.last_evaluated_date is .Some(d) && d.days >= day.days { continue }
+        let run = before.current_streak
         if !neutral && h.due(day) {
-            let blocked = false
-            for c in carried { if run > 0 && c.id == h.id && !c.done { blocked = true } }
+            let blocked = run > 0 && carried.any(|c| c.id == h.id && !c.done)
             run = if h.done() && !blocked { run + 1 } else { 0 }
         }
         let _ = sql.exec("INSERT OR REPLACE INTO habit_streak_state(habit_id,current_streak,best_streak,last_evaluated_date) VALUES(?,?,?,?)",
-            [sql.int(h.id), sql.int(run.to_i64()), sql.int(std.num.max(best,run).to_i64()), sql.text(day.key())])?
+            [sql.int(h.id), sql.int(run.to_i64()), sql.int(std.num.max(before.best_streak, run).to_i64()), sql.text(day.key())])?
     }
 }
 

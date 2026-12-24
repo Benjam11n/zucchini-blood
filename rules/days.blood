@@ -69,14 +69,10 @@ pub struct Checklist {
 }
 
 fn blocked_by_carry(carried: [Carry], category: Category) -> bool {
-    for c in carried { if !c.done && c.category == category { return true } }
-    false
+    carried.any(|c| !c.done && c.category == category)
 }
 
-fn missing(carried: [Carry]) -> bool {
-    for c in carried { if !c.done { return true } }
-    false
-}
+fn missing(carried: [Carry]) -> bool { carried.any(|c| !c.done) }
 
 pub fn checklist(day: Date) -> Checklist needs { sql.Db } fails { sql.Error } {
     let habits = routines(day)?

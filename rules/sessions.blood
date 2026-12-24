@@ -58,15 +58,11 @@ pub struct FocusRun {
 }
 
 pub fn FocusRun.count(r: FocusRun, part: Part) -> i64 {
-    let n = 0i64
-    for s in r.segments { if s.part == part { n += 1 } }
-    n
+    count_if(r.segments, |s| s.part == part).to_i64()
 }
 
 pub fn FocusRun.seconds(r: FocusRun) -> i64 {
-    let n = 0i64
-    for e in r.entries { n += e.seconds }
-    n
+    r.entries.fold(0i64, |sum, e| sum + e.seconds)
 }
 
 pub fn FocusRun.last(r: FocusRun) -> i64 { r.entries[r.entries.len() - 1].ended.ms }

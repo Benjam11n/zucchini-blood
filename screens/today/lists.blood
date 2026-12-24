@@ -69,7 +69,7 @@ fn category_rows(mut v: ui.View<Msg>, c: Category, rows: [DailyRow], streak: u64
     if rows.is_empty() { return }
     let look = s.style(c)
     v.col(c.name(), ui.Box { gap: 4.0 }) { mut v =>
-        let side = "${count(rows, |r| r.done)}/${rows.len()}"
+        let side = "${count_if(rows, |r| r.done)}/${rows.len()}"
         group_head(mut v, look.icon, look.label, streak, side, look.color, readable(look.color), p)
         v.col("rows", ui.Box { gap: 1.0 }) { mut v =>
             for i in 0..rows.len() { rows[i].draw(mut v, "row$i", w, p) }

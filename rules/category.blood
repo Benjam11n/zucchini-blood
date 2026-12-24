@@ -28,15 +28,16 @@ pub struct CategoryStyle {
     icon: Icon
 }
 
-pub fn category_icons() -> [Icon; 22] {
-    [Icon.Utensils, .Apple, .Zap, .Brain, .Dumbbell, .HeartPulse, .Book, .Code, .Music, .Palette, .Camera,
-        .PenTool, .Moon, .Coffee, .Droplet, .Flame, .Leaf, .Wallet, .Gamepad, .Briefcase, .Heart, .Sun]
-}
+/// The icons to choose from, with the names the Electron app stores.
+const CATEGORY_ICONS: [(Icon, str); 22] = [
+    (.Utensils, "utensils"), (.Apple, "apple"), (.Zap, "zap"), (.Brain, "brain"), (.Dumbbell, "dumbbell")
+    (.HeartPulse, "heartPulse"), (.Book, "book"), (.Code, "code"), (.Music, "music"), (.Palette, "palette")
+    (.Camera, "camera"), (.PenTool, "penTool"), (.Moon, "moon"), (.Coffee, "coffee"), (.Droplet, "droplet")
+    (.Flame, "flame"), (.Leaf, "leaf"), (.Wallet, "wallet"), (.Gamepad, "gamepad"), (.Briefcase, "briefcase")
+    (.Heart, "heart"), (.Sun, "sun")
+]
 
-/// The names the Electron app stores, in the order of `category_icons`.
-const ICON_IDS: [str; 22] = ["utensils", "apple", "zap", "brain", "dumbbell", "heartPulse", "book", "code", "music",
-    "palette", "camera", "penTool", "moon", "coffee", "droplet", "flame", "leaf", "wallet", "gamepad", "briefcase",
-    "heart", "sun"]
+pub fn category_icons() -> Vec<Icon> { [icon for (icon, _) in CATEGORY_ICONS] }
 
 pub fn icon_label(icon: Icon) -> str {
     let id = icon_id(icon)
@@ -44,9 +45,8 @@ pub fn icon_label(icon: Icon) -> str {
 }
 
 fn icon_id(icon: Icon) -> str {
-    let all = category_icons()
-    for i in 0..22 { if all[i] == icon { return ICON_IDS[i] } }
-    ICON_IDS[0]
+    let at = CATEGORY_ICONS.find_index(|each| each.0 == icon) ?? 0
+    CATEGORY_ICONS[at].1
 }
 
 @derive(std.Json)
@@ -58,12 +58,8 @@ struct StoredStyles { fitness: StoredStyle, nutrition: StoredStyle, productivity
 fn StoredStyle.decode(s: StoredStyle) -> Option<CategoryStyle> {
     let .Some(color) = parse_hex(s.color) else { return .None }
     if !valid_name(s.label, 24) { return .None }
-    for i in 0..22 {
-        if ICON_IDS[i] == s.icon {
-            return .Some(CategoryStyle { label: s.label.trim().clone(), color, icon: category_icons()[i] })
-        }
-    }
-    .None
+    let .Some(at) = CATEGORY_ICONS.find_index(|each| each.1 == s.icon) else { return .None }
+    .Some(CategoryStyle { label: s.label.trim().clone(), color, icon: CATEGORY_ICONS[at].0 })
 }
 
 fn encode_style(s: CategoryStyle) -> StoredStyle {
@@ -81,13 +77,13 @@ pub fn hex(color: u32) -> str {
 }
 
 pub fn parse_hex(text: str) -> Option<u32> {
-    if text.len() != 7 || text.byte(0) != 35 { return .None }
+    if text.len() != 7 || text.byte(0) != '#' { return .None }
     let color: u32 = 0
     for i in 1..7 {
         let b = text.byte(i)
-        let d = if b >= 48 && b <= 57 { b - 48 }
-            else if b >= 65 && b <= 70 { b - 55 }
-            else if b >= 97 && b <= 102 { b - 87 }
+        let d = if is_digit(b) { b - '0' }
+            else if b >= 'A' && b <= 'F' { b - 'A' + 10 }
+            else if b >= 'a' && b <= 'f' { b - 'a' + 10 }
             else { return .None }
         color = color * 16 + d.to_u32()
     }

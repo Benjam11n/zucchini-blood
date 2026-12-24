@@ -69,7 +69,7 @@ fn excuse_banner(mut v: ui.View<Msg>, excuse: Excuse, p: Palette) {
 fn consistency(app: App, mut v: ui.View<Msg>, p: Palette) {
     let today = app.at.date
     let month = scores_from(app.board.recent, today.first(), today.day())
-    let complete = count(month, |s| s.complete())
+    let complete = count_if(month, |s| s.complete())
     v.col("consistency", ui.Box { gap: 8.0 }) { mut v =>
         line(mut v, "title", "Consistency", BODY.cut(.Medium), p.muted_text)
         line(mut v, "share", "${Score { done: complete, total: month.len() }.percent()}%", METRIC, p.foreground)

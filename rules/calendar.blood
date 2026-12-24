@@ -86,10 +86,7 @@ pub fn Frequency.label(f: Frequency) -> str {
     match f { .Daily => "Daily", .Weekly => "Weekly", .Monthly => "Monthly" }
 }
 pub fn frequency(raw: str) -> Frequency fails { sql.Error } {
-    if raw == "daily" { return .Daily }
-    if raw == "weekly" { return .Weekly }
-    if raw == "monthly" { return .Monthly }
-    fail .Decode
+    match raw { "daily" => .Daily, "weekly" => .Weekly, "monthly" => .Monthly, _ => fail .Decode }
 }
 pub fn Frequency.limit(f: Frequency) -> i64 {
     match f { .Daily => 1, .Weekly => 7, .Monthly => 31 }
@@ -123,6 +120,6 @@ pub fn week_of(d: Date) -> Period { Period { start: d.monday(), end: d.monday().
 pub fn Period.span_label(p: Period) -> str { "${p.start.label("%b")} ${p.start.day()} - ${p.end.label("%b")} ${p.end.day()}" }
 
 fn weekday_name(i: u64) -> str {
-    let names: [str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    let names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
     names[i].clone()
 }
